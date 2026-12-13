@@ -1,5 +1,7 @@
 package com.d3nver.rage.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import com.d3nver.rage.ui.components.staggerIn
 import com.d3nver.rage.ui.components.LocalUndo
 import com.d3nver.rage.ui.components.SwipeToDelete
 import com.d3nver.rage.ui.components.CalorieRing
@@ -40,7 +42,13 @@ import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
 @Composable
-fun FoodScreen(vm: MainViewModel, onLock: () -> Unit, onOpenBody: () -> Unit) {
+fun FoodScreen(
+    vm: MainViewModel,
+    onLock: () -> Unit,
+    onOpenBody: () -> Unit,
+    openLog: Boolean = false,
+    onLogOpened: () -> Unit = {},
+) {
     val day by vm.foodDay.collectAsStateWithLifecycle()
     val entries by vm.foodEntries.collectAsStateWithLifecycle()
     val target by vm.kcalTarget.collectAsStateWithLifecycle()
@@ -48,6 +56,7 @@ fun FoodScreen(vm: MainViewModel, onLock: () -> Unit, onOpenBody: () -> Unit) {
     var showAdd by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<FoodEntry?>(null) }
     val undo = LocalUndo.current
+    LaunchedEffect(openLog) { if (openLog) { showAdd = true; onLogOpened() } }
 
     val eaten = entries.sumOf { it.kcal }
     val protein = entries.sumOf { it.proteinG ?: 0 }
@@ -58,9 +67,9 @@ fun FoodScreen(vm: MainViewModel, onLock: () -> Unit, onOpenBody: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { BrushHeader("FUEL", "FOOD LOG  ·  DAILY TARGET", onLock, seed = 31) }
-        item { DayStepper(day, vm::setFoodDay) }
+        item { DayStepper(day, vm::setFoodDay, Modifier.staggerIn(0)) }
         item {
-            RageCard {
+            RageCard(Modifier.staggerIn(1)) {
                 Text("CALORIES", style = RageType.LabelCaps, color = RageColors.Ash)
                 CalorieRing(eaten, target, Modifier.align(Alignment.CenterHorizontally))
                 val t = target
@@ -93,7 +102,7 @@ fun FoodScreen(vm: MainViewModel, onLock: () -> Unit, onOpenBody: () -> Unit) {
                 }
             }
         }
-        item { RageButton("LOG FOOD", { showAdd = true }) }
+        item { RageButton("LOG FOOD", { showAdd = true }, Modifier.staggerIn(3)) }
         item { SectionTitle("Eaten", trailing = "${entries.size} ITEMS") }
         if (entries.isEmpty()) item { EmptyNote("Nothing logged for this day.") }
         items(entries, key = { it.id }) { f ->

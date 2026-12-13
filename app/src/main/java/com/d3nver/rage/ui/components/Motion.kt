@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -48,6 +49,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -58,7 +60,7 @@ val LocalUndo = staticCompositionLocalOf<(String, () -> Unit) -> Unit> { { _, _ 
 
 /** Number that counts up to [target] whenever it changes (first time from 0). */
 @Composable
-fun countUp(target: Double, durationMs: Int = 700): Double {
+fun countUp(target: Double, durationMs: Int = 600): Double {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(target) {
         anim.animateTo(target.toFloat(), tween(durationMs, easing = FastOutSlowInEasing))
@@ -67,7 +69,7 @@ fun countUp(target: Double, durationMs: Int = 700): Double {
 }
 
 @Composable
-fun countUp(target: Int, durationMs: Int = 700): Int = countUp(target.toDouble(), durationMs).roundToInt()
+fun countUp(target: Int, durationMs: Int = 600): Int = countUp(target.toDouble(), durationMs).roundToInt()
 
 /** 0 -> 1 once, when the composable first appears. Handy for draw-in effects. */
 @Composable
@@ -77,13 +79,30 @@ fun appearProgress(durationMs: Int = 800, key: Any? = Unit): Float {
     return anim.value
 }
 
+/**
+ * Slides up and fades in shortly after the screen opens. [index] staggers the
+ * delay so cards arrive one after another.
+ */
+@Composable
+fun Modifier.staggerIn(index: Int): Modifier {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(index.coerceAtMost(6) * 45L)
+        a.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+    }
+    return this.graphicsLayer {
+        alpha = a.value.coerceIn(0f, 1f)
+        translationY = (1f - a.value) * 16.dp.toPx()
+    }
+}
+
 /** Shrinks a touch while pressed, springs back on release. */
 @Composable
 fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 0.96f): Modifier {
     val isPressed by interaction.collectIsPressedAsState()
     val s by animateFloatAsState(
         if (isPressed) pressed else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh),
         label = "press",
     )
     return this.scale(s)
@@ -134,7 +153,7 @@ fun SwipeToDelete(
                                     onDelete()
                                     offset.snapTo(0f)
                                 } else {
-                                    offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                                    offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
                                 }
                                 armed = 0f
                             }

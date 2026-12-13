@@ -1,5 +1,7 @@
 package com.d3nver.rage.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import com.d3nver.rage.ui.components.staggerIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -54,13 +56,14 @@ import java.time.LocalDate
 val DefaultLifts = listOf("Squat", "Bench", "Deadlift", "OHP")
 
 @Composable
-fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
+fun PrScreen(vm: MainViewModel, onLock: () -> Unit, openLog: Boolean = false, onLogOpened: () -> Unit = {}) {
     val lifts by vm.lifts.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableStateOf(DefaultLifts.first()) }
     var showLog by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<LiftSet?>(null) }
     var burst by remember { mutableIntStateOf(0) }
     val undo = LocalUndo.current
+    LaunchedEffect(openLog) { if (openLog) { showLog = true; onLogOpened() } }
     val haptics = LocalHapticFeedback.current
 
     val options = remember(lifts) {
@@ -86,12 +89,12 @@ fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
     ) {
         item { BrushHeader("RECORDS", "PERSONAL BESTS  ·  EST. 1RM", onLock, seed = 23) }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.staggerIn(0).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 options.forEach { RageChip(it, it.equals(selected, ignoreCase = true)) { selected = it } }
             }
         }
         item {
-            RageCard {
+            RageCard(Modifier.staggerIn(1)) {
                 Text("${selected.uppercase()} · EST. 1RM", style = RageType.LabelCaps, color = RageColors.Ash)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(best?.let { countUp(it).oneDecimal() } ?: "—", style = RageType.NumberXL, color = RageColors.Gold)
@@ -119,7 +122,7 @@ fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
                 onClick = { toDelete = s },
             ) }
         }
-        item { RageButton("LOG A PR", { showLog = true }) }
+        item { RageButton("LOG A PR", { showLog = true }, Modifier.staggerIn(3)) }
     }
     GoldBurst(burst)
     }

@@ -14,8 +14,8 @@ android {
         applicationId = "com.d3nver.rage"
         minSdk = 30          // Android 11+: biometric OR phone PIN in one prompt
         targetSdk = 36       // Android 16 (your Redmi Note 14)
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildTypes {

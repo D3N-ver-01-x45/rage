@@ -1,0 +1,22 @@
+<!-- Just the flame of the Flame Helm, same 400x400 canvas as coach_helm. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="176dp" android:height="176dp" android:viewportWidth="400" android:viewportHeight="400">
+    <path android:pathData="M200 136.96C181.28 127.6 167.24 108.88 171.92 87.04C175.04 71.44 185.96 65.2 189.08 49.6C198.44 69.88 207.8 76.12 206.24 94.84C212.48 83.92 220.28 77.68 223.4 65.2C235.88 88.6 237.44 115.12 223.4 130.72C217.16 136.96 207.8 138.52 200 136.96Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="171.013" android:startY="49.6" android:endX="171.013" android:endY="137.523">
+                <item android:offset="0" android:color="#FFFF4A3D" />
+                <item android:offset="0.6" android:color="#FFD9261C" />
+                <item android:offset="1" android:color="#FF8E1A14" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M200 135.4C192.2 127.6 189.08 115.12 195.32 104.2C198.44 112 203.12 115.12 204.68 121.36C207.8 115.12 210.92 112 212.48 105.76C217.16 116.68 215.6 129.16 209.36 135.4H200Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="192" android:startY="104.2" android:endX="192" android:endY="135.4">
+                <item android:offset="0" android:color="#FFFFD15A" />
+                <item android:offset="1" android:color="#FFF59E0B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

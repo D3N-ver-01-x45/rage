@@ -1,5 +1,6 @@
 package com.d3nver.rage.ui
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -9,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -18,6 +20,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,10 +28,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.d3nver.rage.ui.components.BottomNav
+import com.d3nver.rage.ui.components.LocalTour
 import com.d3nver.rage.ui.components.LocalUndo
+import com.d3nver.rage.ui.components.QuickAction
+import com.d3nver.rage.ui.components.QuickLogMenu
+import com.d3nver.rage.ui.components.RageTourSteps
 import com.d3nver.rage.ui.components.Tab
+import com.d3nver.rage.ui.components.TourOverlay
+import com.d3nver.rage.ui.components.TourState
 import com.d3nver.rage.ui.screens.BodyScreen
 import com.d3nver.rage.ui.screens.FoodScreen
 import com.d3nver.rage.ui.screens.HomeScreen
@@ -36,6 +46,7 @@ import com.d3nver.rage.ui.screens.PrScreen
 import com.d3nver.rage.ui.screens.TrainScreen
 import com.d3nver.rage.ui.screens.WorkoutDialog
 import com.d3nver.rage.ui.theme.RageColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Which page is on screen: one of the tabs, or the Body page. */
@@ -44,14 +55,39 @@ private sealed interface Page {
     data object Body : Page
 }
 
+private const val UI_PREFS = "rage_ui"
+private const val TOUR_DONE = "tour_done_v1"
+
 /** Bottom tabs (Home, Train, PRs, Food) plus the Body screen opened from Home or Food. */
 @Composable
 fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var showBody by rememberSaveable { mutableStateOf(false) }
     var logWorkout by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    // a log dialog the + menu asked for, picked up by the page that owns it
+    var pending by remember { mutableStateOf<QuickAction?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val tour = remember { TourState() }
+    val prefs = LocalContext.current.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+
+    // first launch: run the quick tour once the Home screen has laid out
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean(TOUR_DONE, false)) {
+            delay(900)
+            tour.step = 0
+        }
+    }
+    val finishTour = {
+        tour.step = -1
+        prefs.edit().putBoolean(TOUR_DONE, true).apply()
+    }
+    val replayTour = {
+        showBody = false
+        tab = Tab.Home
+        tour.step = 0
+    }
 
     val undo: (String, () -> Unit) -> Unit = { message, restore ->
         scope.launch {
@@ -61,48 +97,76 @@ fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainVie
         }
     }
 
+    BackHandler(enabled = menuOpen) { menuOpen = false }
+    BackHandler(enabled = tour.running) { finishTour() }
     BackHandler(enabled = showBody) { showBody = false }
     BackHandler(enabled = !showBody && tab != Tab.Home) { tab = Tab.Home }
 
     val page: Page = if (showBody) Page.Body else Page.OfTab(tab)
 
-    CompositionLocalProvider(LocalUndo provides undo) {
-        Scaffold(
-            containerColor = RageColors.Void,
-            snackbarHost = {
-                SnackbarHost(snackbar) { data ->
-                    Snackbar(
-                        data,
-                        containerColor = RageColors.Ember,
-                        contentColor = RageColors.Bone,
-                        actionColor = RageColors.Gold,
-                    )
-                }
-            },
-            bottomBar = { BottomNav(if (showBody) null else tab) { tab = it; showBody = false } },
-        ) { padding ->
-            Box(Modifier.padding(padding)) {
-                AnimatedContent(
-                    targetState = page,
-                    transitionSpec = {
-                        // slide toward the tab you picked: right tabs come in from the right
-                        val dir = order(targetState).compareTo(order(initialState)).let { if (it == 0) 1 else it }
-                        (fadeIn(tween(220, delayMillis = 60)) + slideInHorizontally(tween(260)) { it / 10 * dir }) togetherWith
-                            (fadeOut(tween(120)) + slideOutHorizontally(tween(200)) { -it / 14 * dir })
-                    },
-                    label = "page",
-                ) { p ->
-                    when (p) {
-                        Page.Body -> BodyScreen(vm, onLock, onBack = { showBody = false })
-                        is Page.OfTab -> when (p.tab) {
-                            Tab.Home -> HomeScreen(vm, onLock, onLogWorkout = { logWorkout = true }, onOpenBody = { showBody = true })
-                            Tab.Train -> TrainScreen(vm, onLock, onLogWorkout = { logWorkout = true })
-                            Tab.Prs -> PrScreen(vm, onLock)
-                            Tab.Food -> FoodScreen(vm, onLock, onOpenBody = { showBody = true })
+    fun pick(action: QuickAction) {
+        menuOpen = false
+        when (action) {
+            QuickAction.Workout -> logWorkout = true
+            QuickAction.Lift -> { showBody = false; tab = Tab.Prs; pending = action }
+            QuickAction.Food -> { showBody = false; tab = Tab.Food; pending = action }
+            QuickAction.Weight -> { showBody = true; pending = action }
+        }
+    }
+
+    CompositionLocalProvider(LocalUndo provides undo, LocalTour provides tour) {
+        Box(Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = RageColors.Void,
+                snackbarHost = {
+                    SnackbarHost(snackbar) { data ->
+                        Snackbar(
+                            data,
+                            containerColor = RageColors.Ember,
+                            contentColor = RageColors.Bone,
+                            actionColor = RageColors.Gold,
+                        )
+                    }
+                },
+                bottomBar = {
+                    BottomNav(
+                        selected = if (showBody) null else tab,
+                        fabOpen = menuOpen,
+                        onFab = { menuOpen = !menuOpen },
+                    ) { tab = it; showBody = false; menuOpen = false }
+                },
+            ) { padding ->
+                Box(Modifier.padding(padding)) {
+                    AnimatedContent(
+                        targetState = page,
+                        transitionSpec = {
+                            // slide toward the tab you picked: right tabs come in from the right
+                            val dir = order(targetState).compareTo(order(initialState)).let { if (it == 0) 1 else it }
+                            (fadeIn(tween(220, delayMillis = 60)) + slideInHorizontally(tween(260)) { it / 10 * dir }) togetherWith
+                                (fadeOut(tween(120)) + slideOutHorizontally(tween(200)) { -it / 14 * dir })
+                        },
+                        label = "page",
+                    ) { p ->
+                        when (p) {
+                            Page.Body -> BodyScreen(
+                                vm, onLock, onBack = { showBody = false }, onReplayTour = replayTour,
+                                openLog = pending == QuickAction.Weight, onLogOpened = { pending = null },
+                            )
+                            is Page.OfTab -> when (p.tab) {
+                                Tab.Home -> HomeScreen(vm, onLock, onLogWorkout = { logWorkout = true }, onOpenBody = { showBody = true })
+                                Tab.Train -> TrainScreen(vm, onLock, onLogWorkout = { logWorkout = true })
+                                Tab.Prs -> PrScreen(vm, onLock, openLog = pending == QuickAction.Lift, onLogOpened = { pending = null })
+                                Tab.Food -> FoodScreen(
+                                    vm, onLock, onOpenBody = { showBody = true },
+                                    openLog = pending == QuickAction.Food, onLogOpened = { pending = null },
+                                )
+                            }
                         }
                     }
                 }
             }
+            QuickLogMenu(open = menuOpen, onPick = ::pick, onDismiss = { menuOpen = false })
+            TourOverlay(tour, RageTourSteps, onFinish = finishTour)
         }
     }
 

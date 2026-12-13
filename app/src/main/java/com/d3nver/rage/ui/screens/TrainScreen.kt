@@ -1,5 +1,6 @@
 package com.d3nver.rage.ui.screens
 
+import com.d3nver.rage.ui.components.staggerIn
 import com.d3nver.rage.ui.components.LocalUndo
 import com.d3nver.rage.ui.components.SwipeToDelete
 import com.d3nver.rage.ui.components.countUp
@@ -46,13 +47,13 @@ fun TrainScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit)
     ) {
         item { BrushHeader("TRAIN", "SESSIONS  ·  ${workouts.size} LOGGED", onLock, seed = 11) }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.staggerIn(0), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("${countUp(last30.size)}", "SESSIONS · 30D")
                 StatTile(countUp(last30.sumOf { it.minutes }).grouped(), "MINUTES · 30D")
                 StatTile("${countUp(last30.count { it.intensity == 4 })}", "BEAST DAYS", valueColor = RageColors.Rage)
             }
         }
-        item { RageButton("LOG WORKOUT", onLogWorkout) }
+        item { RageButton("LOG WORKOUT", onLogWorkout, Modifier.staggerIn(1)) }
         item { SectionTitle("History") }
         if (workouts.isEmpty()) item { EmptyNote("No sessions yet. Every chain starts with one.") }
         items(workouts, key = { it.id }) { w ->

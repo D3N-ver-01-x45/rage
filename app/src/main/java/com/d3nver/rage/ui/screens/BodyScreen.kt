@@ -1,5 +1,8 @@
 package com.d3nver.rage.ui.screens
 
+import com.d3nver.rage.ui.components.staggerIn
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.d3nver.rage.ui.components.LocalUndo
 import com.d3nver.rage.ui.components.SwipeToDelete
 import com.d3nver.rage.ui.components.countUp
@@ -53,13 +56,21 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BodyScreen(vm: MainViewModel, onLock: () -> Unit, onBack: () -> Unit) {
+fun BodyScreen(
+    vm: MainViewModel,
+    onLock: () -> Unit,
+    onBack: () -> Unit,
+    onReplayTour: () -> Unit = {},
+    openLog: Boolean = false,
+    onLogOpened: () -> Unit = {},
+) {
     val weights by vm.weights.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val target by vm.kcalTarget.collectAsStateWithLifecycle()
     var showLog by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<BodyWeight?>(null) }
     val undo = LocalUndo.current
+    LaunchedEffect(openLog) { if (openLog) { showLog = true; onLogOpened() } }
 
     // profile form state, filled from the saved profile once it loads
     var sex by rememberSaveable { mutableStateOf(Calc.Sex.MALE) }
@@ -104,7 +115,7 @@ fun BodyScreen(vm: MainViewModel, onLock: () -> Unit, onBack: () -> Unit) {
             })
         }
         item {
-            RageCard {
+            RageCard(Modifier.staggerIn(0)) {
                 Text("BODY WEIGHT", style = RageType.LabelCaps, color = RageColors.Ash)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(latest?.let { countUp(it.kg).oneDecimal() } ?: "—", style = RageType.NumberXL, color = RageColors.Bone)
@@ -120,9 +131,9 @@ fun BodyScreen(vm: MainViewModel, onLock: () -> Unit, onBack: () -> Unit) {
                 TrendChart(points)
             }
         }
-        item { RageButton("LOG WEIGHT", { showLog = true }) }
+        item { RageButton("LOG WEIGHT", { showLog = true }, Modifier.staggerIn(1)) }
         item {
-            RageCard {
+            RageCard(Modifier.staggerIn(2)) {
                 SectionTitle("Profile", trailing = target?.let { "${it.grouped()} KCAL / DAY" })
                 Text("Used only on this phone to work out your calorie target.", style = RageType.BodyS, color = RageColors.Ash)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,6 +161,11 @@ fun BodyScreen(vm: MainViewModel, onLock: () -> Unit, onBack: () -> Unit) {
                     )
                     saved = true
                 })
+            }
+        }
+        item {
+            TextButton(onClick = onReplayTour, modifier = Modifier.fillMaxWidth()) {
+                Text("Replay the quick tour", color = RageColors.Ash)
             }
         }
         item { SectionTitle("Weigh-ins") }

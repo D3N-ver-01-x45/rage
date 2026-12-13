@@ -1,10 +1,13 @@
 package com.d3nver.rage.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import com.d3nver.rage.ui.components.RageCoach
+import com.d3nver.rage.ui.components.staggerIn
+import com.d3nver.rage.ui.components.tourTarget
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -99,9 +101,19 @@ fun HomeScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit, 
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { BrushHeader("RAGE", "SELF TRACKER  ·  ${today.format(LongDate).uppercase()}", onLock) }
-        item { StreakCard(streak, best) }
         item {
-            RageCard {
+            HeroCard(
+                streak = streak,
+                trainedDays = intensityByDay.keys,
+                monday = monday,
+                today = todayEpoch,
+                sessionsThisWeek = sessionsThisWeek,
+                weeklyGoal = profile?.weeklySessions ?: 4,
+                modifier = Modifier.staggerIn(0).tourTarget("hero"),
+            )
+        }
+        item {
+            RageCard(Modifier.staggerIn(1).tourTarget("heatmap")) {
                 SectionTitle("Training", trailing = "LAST 20 WEEKS")
                 Heatmap(heat, selectedDay = selectedDay, onSelect = { selectedDay = it })
                 AnimatedVisibility(
@@ -123,16 +135,17 @@ fun HomeScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit, 
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("${countUp(sessionsThisWeek)}/${profile?.weeklySessions ?: 4}", "SESSIONS")
+            Row(Modifier.staggerIn(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(countUp(kcal).grouped(), "KCAL TODAY")
                 StatTile("${countUp(prsThisMonth)}", "PRS · $month", valueColor = RageColors.Gold)
+                StatTile("${countUp(best)}", "BEST STREAK")
             }
         }
         item {
             val latest = weights.lastOrNull()
             Row(
                 Modifier
+                    .staggerIn(3)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(RageColors.Ember)
@@ -155,7 +168,7 @@ fun HomeScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit, 
                 Icon(painterResource(R.drawable.ic_chevron_right), null, tint = RageColors.Ash)
             }
         }
-        item { RageButton("LOG WORKOUT", onLogWorkout) }
+        item { RageButton("LOG WORKOUT", onLogWorkout, Modifier.staggerIn(4)) }
     }
 }
 
@@ -187,42 +200,115 @@ private fun DayDetail(day: Long, sessions: List<Workout>, prs: List<LiftSet>) {
     }
 }
 
+/**
+ * The top card: greeting, the streak number, the living Flame Helm, and this
+ * week as seven day pips plus a progress bar toward your weekly goal.
+ */
 @Composable
-private fun StreakCard(streak: Int, best: Int) {
-    // the flame breathes while you have a live streak
-    val breathe by rememberInfiniteTransition(label = "flame").animateFloat(
-        initialValue = 0.92f, targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "flameScale",
+private fun HeroCard(
+    streak: Int,
+    trainedDays: Set<Long>,
+    monday: Long,
+    today: Long,
+    sessionsThisWeek: Int,
+    weeklyGoal: Int,
+    modifier: Modifier = Modifier,
+) {
+    val shown = countUp(streak, 700)
+    val hour = remember { java.time.LocalTime.now().hour }
+    val greeting = when (hour) {
+        in 5..11 -> "GOOD MORNING, SOLDIER"
+        in 12..17 -> "GOOD AFTERNOON, SOLDIER"
+        else -> "GOOD EVENING, SOLDIER"
+    }
+    val weekFrac by animateFloatAsState(
+        (sessionsThisWeek.toFloat() / weeklyGoal.coerceAtLeast(1)).coerceIn(0f, 1f),
+        tween(700, delayMillis = 200, easing = FastOutSlowInEasing),
+        label = "week",
     )
-    val shown = countUp(streak, 900)
-    Row(
-        Modifier
+    Column(
+        modifier
             .fillMaxWidth()
-            .height(100.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.horizontalGradient(listOf(RageColors.MaroonDeep, RageColors.Coal)))
-            .border(1.dp, RageColors.Scar, RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(listOf(RageColors.MaroonDeep, RageColors.Coal)))
+            .border(1.dp, RageColors.Scar, RoundedCornerShape(20.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(
-            painterResource(R.drawable.ic_flame), null,
-            tint = if (streak > 0) RageColors.Gold else RageColors.Ash,
-            modifier = Modifier
-                .size(36.dp)
-                .scale(if (streak > 0) breathe else 1f)
-                .graphicsLayer { alpha = if (streak > 0) 0.75f + 0.25f * breathe else 1f },
-        )
-        Column(Modifier.padding(start = 14.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("$shown", style = RageType.Streak, color = RageColors.Gold)
-                Text(" DAY STREAK", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.padding(bottom = 10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(greeting, style = RageType.LabelCaps, color = RageColors.Ash)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("$shown", style = RageType.Streak.copy(fontSize = RageType.Streak.fontSize * 1.25f), color = RageColors.Gold)
+                    Text(" DAY STREAK", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.padding(bottom = 14.dp))
+                }
+                Text(
+                    if (streak == 0) "Log a session today to start the chain." else "Don't break the chain.",
+                    style = RageType.BodyS, color = RageColors.Ash,
+                )
             }
-            Text(
-                if (streak == 0) "Log a session today to start the chain."
-                else "Best ever: $best days. Don't break the chain.",
-                style = RageType.BodyS, color = RageColors.Ash,
-            )
+            RageCoach(88.dp, mood = (streak / 14f).coerceIn(0f, 1f))
         }
+        // this week, Monday to Sunday
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { i, label ->
+                val day = monday + i
+                WeekPip(label, trained = day in trainedDays, isToday = day == today, future = day > today, index = i)
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row {
+                Text("THIS WEEK", style = RageType.LabelSmall, color = RageColors.Ash, modifier = Modifier.weight(1f))
+                Text("${countUp(sessionsThisWeek)} / $weeklyGoal SESSIONS", style = RageType.LabelSmall, color = RageColors.Bone)
+            }
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(RageColors.Ember)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(weekFrac)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (weekFrac >= 1f) RageColors.Gold else RageColors.Rage)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekPip(label: String, trained: Boolean, isToday: Boolean, future: Boolean, index: Int) {
+    // pips fill left to right, one after another
+    val fill by animateFloatAsState(
+        if (trained) 1f else 0f,
+        tween(260, delayMillis = 120 + index * 50, easing = FastOutSlowInEasing),
+        label = "pip",
+    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(RageColors.Ember)
+                .border(
+                    if (isToday) 1.5.dp else 1.dp,
+                    if (isToday) RageColors.Bone else if (future) RageColors.Coal else RageColors.Scar,
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(28.dp * fill)
+                    .clip(CircleShape)
+                    .background(RageColors.Rage)
+            )
+            if (trained) {
+                Icon(
+                    painterResource(R.drawable.ic_flame), null,
+                    tint = RageColors.Bone,
+                    modifier = Modifier.size(14.dp).graphicsLayer { alpha = fill; scaleX = fill; scaleY = fill },
+                )
+            }
+        }
+        Text(label, style = RageType.LabelSmall, color = if (isToday) RageColors.Bone else RageColors.Ash)
     }
 }

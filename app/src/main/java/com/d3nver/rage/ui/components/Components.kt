@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -98,7 +101,7 @@ fun BrushHeader(
             modifier = Modifier.padding(start = 2.dp, top = 70.dp),
             maxLines = 1,
         )
-        IconButton(onClick = onLock, modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp)) {
+        IconButton(onClick = onLock, modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp).tourTarget("lock")) {
             Icon(painterResource(R.drawable.ic_lock), contentDescription = "Lock now", tint = RageColors.Bone)
         }
     }
@@ -409,53 +412,91 @@ enum class Tab(val label: String, val icon: Int) {
     Food("Food", R.drawable.ic_food),
 }
 
+/**
+ * Bottom bar: two tabs, a raised + button in the middle, two tabs.
+ * The + turns into an x while the quick-log menu is open.
+ */
 @Composable
-fun BottomNav(selected: Tab?, onSelect: (Tab) -> Unit) {
+fun BottomNav(selected: Tab?, fabOpen: Boolean, onFab: () -> Unit, onSelect: (Tab) -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Column(Modifier.fillMaxWidth().background(RageColors.Coal)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(RageColors.Scar))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Tab.entries.forEach { tab ->
-                val active = tab == selected
-                val indicatorW by animateDpAsState(if (active) 24.dp else 0.dp, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "ind")
-                val iconTint by animateColorAsState(if (active) RageColors.Rage else RageColors.Ash, label = "navIcon")
-                val labelColor by animateColorAsState(if (active) RageColors.Bone else RageColors.Ash, label = "navLabel")
-                val lift by animateDpAsState(if (active) (-2).dp else 0.dp, label = "navLift")
-                Column(
-                    Modifier
-                        .width(72.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            if (!active) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(tab)
-                        }
-                        .padding(top = 0.dp, bottom = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
-                        Modifier
-                            .width(indicatorW)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(RageColors.Rage)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Icon(
-                        painterResource(tab.icon), tab.label,
-                        tint = iconTint,
-                        modifier = Modifier.size(24.dp).offset(y = lift),
-                    )
-                    Text(tab.label, style = RageType.Nav, color = labelColor)
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().background(RageColors.Coal).tourTarget("nav")) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(RageColors.Scar))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 8.dp)
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Tab.entries.forEachIndexed { index, tab ->
+                    if (index == 2) Spacer(Modifier.width(72.dp))
+                    NavItem(tab, tab == selected) {
+                        if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelect(tab)
+                    }
                 }
             }
         }
+        Fab(open = fabOpen, modifier = Modifier.align(Alignment.TopCenter).offset(y = (-18).dp)) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onFab()
+        }
+    }
+}
+
+@Composable
+private fun NavItem(tab: Tab, active: Boolean, onClick: () -> Unit) {
+    val indicatorW by animateDpAsState(if (active) 24.dp else 0.dp, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium), label = "ind")
+    val iconTint by animateColorAsState(if (active) RageColors.Rage else RageColors.Ash, label = "navIcon")
+    val labelColor by animateColorAsState(if (active) RageColors.Bone else RageColors.Ash, label = "navLabel")
+    val lift by animateDpAsState(if (active) (-2).dp else 0.dp, label = "navLift")
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier
+            .width(68.dp)
+            .pressScale(interaction, 0.9f)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .padding(bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            Modifier
+                .width(indicatorW)
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(RageColors.Rage)
+        )
+        Spacer(Modifier.height(6.dp))
+        Icon(painterResource(tab.icon), tab.label, tint = iconTint, modifier = Modifier.size(24.dp).offset(y = lift))
+        Text(tab.label, style = RageType.Nav, color = labelColor)
+    }
+}
+
+@Composable
+private fun Fab(open: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val rotation by animateFloatAsState(if (open) 135f else 0f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium), label = "fabRot")
+    val bg by animateColorAsState(if (open) RageColors.Ember else RageColors.Blood, label = "fabBg")
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .tourTarget("fab")
+            .size(60.dp)
+            .pressScale(interaction, 0.88f)
+            .shadow(14.dp, CircleShape, ambientColor = RageColors.Rage, spotColor = RageColors.Rage)
+            .clip(CircleShape)
+            .background(bg)
+            .border(2.dp, RageColors.Void, CircleShape)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_plus), if (open) "Close" else "Log something",
+            tint = RageColors.Bone,
+            modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rotation },
+        )
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.PathMeasure
@@ -59,7 +60,7 @@ fun Heatmap(
     onSelect: (Long?) -> Unit = {},
 ) {
     val weeks = days.chunked(7)
-    val appear = appearProgress(900)
+    val appear = appearProgress(650)
     val haptics = LocalHapticFeedback.current
     val pulse by rememberInfiniteTransition(label = "today").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
@@ -142,7 +143,7 @@ fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) 
         EmptyNote("Log on two different days to see your trend.")
         return
     }
-    val draw = appearProgress(1000, key = points)
+    val draw = appearProgress(750, key = points)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(Modifier.fillMaxWidth().height(80.dp)) {
             val minV = points.minOf { it.second }
@@ -205,7 +206,7 @@ fun CalorieRing(eaten: Int, target: Int?, modifier: Modifier = Modifier) {
     val frac = if (target != null && target > 0) eaten.toFloat() / target else 0f
     val sweep by animateFloatAsState(
         frac.coerceIn(0f, 1f),
-        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessVeryLow),
+        tween(800, easing = FastOutSlowInEasing),
         label = "ring",
     )
     val over = target != null && eaten > target
