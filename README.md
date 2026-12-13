@@ -19,7 +19,7 @@ A private, offline fitness tracker for Android, written in Kotlin with Jetpack C
 ## Build it on Linux Mint
 
 Needs: JDK 21, Android SDK at `~/Android/Sdk` with `platform-tools`, `platforms;android-37` and `build-tools;36.0.0`.
-If you only have android-36, add 37 once: `sdkmanager "platforms;android-37"`.
+If you only have android-36, Gradle downloads the Android 17 platform for you on the first build.
 
 ```bash
 cd ~/KotlinAppProjects
