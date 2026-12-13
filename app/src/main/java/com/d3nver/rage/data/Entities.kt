@@ -1,5 +1,6 @@
 package com.d3nver.rage.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -20,7 +21,12 @@ data class Workout(
     val notes: String = "",
 )
 
-/** One heavy set of a lift, e.g. Squat 120 kg x 5. */
+/**
+ * One set of an exercise.
+ * Barbell/dumbbell: Squat 120 kg x 5 (weightKg = load).
+ * Bodyweight (pull-ups, push-ups, burpees...): bodyweight = true, weightKg = ADDED
+ * weight (0 for plain bodyweight), and progress is measured in reps.
+ */
 @Entity(tableName = "lift_sets", indices = [Index("lift"), Index("day")])
 data class LiftSet(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -28,6 +34,7 @@ data class LiftSet(
     val lift: String,
     val weightKg: Double,
     val reps: Int,
+    @ColumnInfo(defaultValue = "0") val bodyweight: Boolean = false,
 )
 
 @Entity(tableName = "food", indices = [Index("day")])

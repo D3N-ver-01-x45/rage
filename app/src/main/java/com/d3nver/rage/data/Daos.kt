@@ -37,6 +37,10 @@ interface FoodDao {
     @Query("SELECT * FROM food WHERE day = :day ORDER BY createdAt ASC")
     fun forDay(day: Long): Flow<List<FoodEntry>>
 
+    /** How many different days have at least one food entry (for badges). */
+    @Query("SELECT COUNT(DISTINCT day) FROM food")
+    fun loggedDays(): Flow<Int>
+
     @Query("SELECT COALESCE(SUM(kcal), 0) FROM food WHERE day = :day")
     fun kcalForDay(day: Long): Flow<Int>
 

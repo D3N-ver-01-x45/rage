@@ -1,6 +1,7 @@
 package com.d3nver.rage.domain
 
 import com.d3nver.rage.data.LiftSet
+import com.d3nver.rage.data.Workout
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -18,15 +19,23 @@ object Calc {
     fun e1rm(set: LiftSet): Double = epley(set.weightKg, set.reps)
 
     /**
-     * Ids of sets that beat every earlier set of the same lift (by estimated 1RM).
-     * [sets] must be sorted oldest first. The first set of a lift counts as a PR.
+     * The number we track for a set: estimated 1RM in kg for weighted lifts,
+     * reps for bodyweight moves (pull-ups, push-ups, burpees...).
+     */
+    fun score(set: LiftSet): Double = if (set.bodyweight) set.reps.toDouble() else e1rm(set)
+
+    fun liftKey(name: String): String = name.trim().lowercase()
+
+    /**
+     * Ids of sets that beat every earlier set of the same exercise (by [score]).
+     * [sets] must be sorted oldest first. The first set of an exercise counts as a PR.
      */
     fun prSetIds(sets: List<LiftSet>): Set<Long> {
         val best = HashMap<String, Double>()
         val ids = HashSet<Long>()
         for (s in sets) {
-            val key = s.lift.trim().lowercase()
-            val e = e1rm(s)
+            val key = liftKey(s.lift)
+            val e = score(s)
             val prev = best[key]
             if (prev == null || e > prev + 1e-9) {
                 ids += s.id
@@ -34,6 +43,40 @@ object Calc {
             }
         }
         return ids
+    }
+
+    /** How a set compares with the best set of the previous session of the same exercise. */
+    enum class Trend { PR, UP, SAME, DOWN, FIRST }
+
+    data class SetTrend(val trend: Trend, val delta: Double)
+
+    /**
+     * For every set: was it a PR, more than last session's top set, the same, or less?
+     * "Last session" = the most recent earlier DAY with that exercise.
+     */
+    fun trends(sets: List<LiftSet>): Map<Long, SetTrend> {
+        val prs = prSetIds(sets)
+        val out = HashMap<Long, SetTrend>()
+        sets.groupBy { liftKey(it.lift) }.values.forEach { list ->
+            val bestByDay = list.groupBy { it.day }.mapValues { (_, d) -> d.maxOf(::score) }
+            val days = bestByDay.keys.sorted()
+            for (s in list) {
+                val prevDay = days.lastOrNull { it < s.day }
+                val prevBest = prevDay?.let { bestByDay[it] }
+                val delta = if (prevBest == null) 0.0 else score(s) - prevBest
+                out[s.id] = SetTrend(
+                    trend = when {
+                        prevBest == null && s.id in prs -> Trend.FIRST
+                        s.id in prs -> Trend.PR
+                        delta > 1e-9 -> Trend.UP
+                        delta < -1e-9 -> Trend.DOWN
+                        else -> Trend.SAME
+                    },
+                    delta = delta,
+                )
+            }
+        }
+        return out
     }
 
     // ---------- Calories (Mifflin-St Jeor) ----------
@@ -99,6 +142,31 @@ object Calc {
             prev = d
         }
         return best
+    }
+
+    /**
+     * Git-style contributions: anything you log on a day counts, no check-in needed.
+     * Each set is one contribution; a logged session (run, class, sport) counts 3.
+     */
+    fun contributions(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
+        val out = HashMap<Long, Int>()
+        lifts.forEach { out.merge(it.day, 1, Int::plus) }
+        workouts.forEach { out.merge(it.day, 3, Int::plus) }
+        return out
+    }
+
+    /** Heat level 1..4 from the day's contributions, or the session intensity if that is higher. */
+    fun activityLevels(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
+        val maxIntensity = workouts.groupBy { it.day }.mapValues { (_, l) -> l.maxOf { it.intensity } }
+        return contributions(workouts, lifts).mapValues { (day, n) ->
+            val byCount = when {
+                n >= 13 -> 4
+                n >= 8 -> 3
+                n >= 4 -> 2
+                else -> 1
+            }
+            maxOf(byCount, maxIntensity[day] ?: 0).coerceIn(1, 4)
+        }
     }
 
     data class HeatDay(val day: Long, val level: Int, val pr: Boolean, val future: Boolean)

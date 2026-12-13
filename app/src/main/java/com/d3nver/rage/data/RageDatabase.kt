@@ -4,12 +4,21 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.d3nver.rage.security.DbKey
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
+/** v0.4: sets can be bodyweight exercises (reps only). Keeps all your old data. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE lift_sets ADD COLUMN bodyweight INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 @Database(
     entities = [Workout::class, LiftSet::class, FoodEntry::class, BodyWeight::class, Profile::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class RageDatabase : RoomDatabase() {
@@ -30,6 +39,7 @@ abstract class RageDatabase : RoomDatabase() {
             val key = DbKey.getOrCreate(context)
             return Room.databaseBuilder(context, RageDatabase::class.java, "rage.db")
                 .openHelperFactory(SupportOpenHelperFactory(key))
+                .addMigrations(MIGRATION_1_2)
                 .build()
         }
     }

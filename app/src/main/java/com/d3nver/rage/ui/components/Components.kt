@@ -78,7 +78,7 @@ fun String.toNumberOrNull(): Double? = trim().replace(',', '.').toDoubleOrNull()
 fun BrushHeader(
     title: String,
     subtitle: String,
-    onLock: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onLock: () -> Unit = {}, // lock button removed in v0.4; auto-lock on leave stays
     modifier: Modifier = Modifier,
     seed: Int = 7,
     leading: (@Composable () -> Unit)? = null,
@@ -101,9 +101,6 @@ fun BrushHeader(
             modifier = Modifier.padding(start = 2.dp, top = 70.dp),
             maxLines = 1,
         )
-        IconButton(onClick = onLock, modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp).tourTarget("lock")) {
-            Icon(painterResource(R.drawable.ic_lock), contentDescription = "Lock now", tint = RageColors.Bone)
-        }
     }
 }
 
@@ -408,7 +405,7 @@ fun EmptyNote(text: String) {
 enum class Tab(val label: String, val icon: Int) {
     Home("Home", R.drawable.ic_home),
     Train("Train", R.drawable.ic_train),
-    Prs("PRs", R.drawable.ic_prs),
+    Prs("Lifts", R.drawable.ic_prs),
     Food("Food", R.drawable.ic_food),
 }
 

@@ -37,8 +37,8 @@ import com.d3nver.rage.ui.theme.RageType
 enum class QuickAction(val label: String, val hint: String, val icon: Int) {
     Weight("Weight", "Step on the scale", R.drawable.ic_scale),
     Food("Food", "What did you eat?", R.drawable.ic_food),
-    Lift("Heavy set", "Chase a PR", R.drawable.ic_prs),
-    Workout("Workout", "Log today's session", R.drawable.ic_train),
+    Lift("Log a set", "Weights or bodyweight", R.drawable.ic_prs),
+    Workout("Session", "Run, class, sport", R.drawable.ic_train),
 }
 
 /**

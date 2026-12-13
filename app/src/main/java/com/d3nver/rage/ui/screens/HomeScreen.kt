@@ -46,7 +46,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.R
 import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.data.Workout
+import com.d3nver.rage.domain.Badges
 import com.d3nver.rage.domain.Calc
+import com.d3nver.rage.ui.components.BadgeTile
 import com.d3nver.rage.ui.MainViewModel
 import com.d3nver.rage.ui.components.BrushHeader
 import com.d3nver.rage.ui.components.HeatLegend
@@ -68,20 +70,26 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 @Composable
-fun HomeScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit, onOpenBody: () -> Unit) {
+fun HomeScreen(
+    vm: MainViewModel,
+    onLock: () -> Unit,
+    onLogSet: () -> Unit,
+    onOpenBody: () -> Unit,
+    onOpenBadges: () -> Unit,
+) {
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val lifts by vm.lifts.collectAsStateWithLifecycle()
     val weights by vm.weights.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val kcal by vm.todayKcal.collectAsStateWithLifecycle()
+    val badges by vm.badges.collectAsStateWithLifecycle()
     var selectedDay by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val today = remember { LocalDate.now() }
     val todayEpoch = today.toEpochDay()
 
-    val intensityByDay = remember(workouts) {
-        workouts.groupBy { it.day }.mapValues { (_, list) -> list.maxOf { it.intensity } }
-    }
+    // git-style: any set or session you log marks its day, no separate check-in
+    val intensityByDay = remember(workouts, lifts) { Calc.activityLevels(workouts, lifts) }
     val prIds = remember(lifts) { Calc.prSetIds(lifts) }
     val prSets = remember(lifts, prIds) { lifts.filter { it.id in prIds } }
     val prDays = remember(prSets) { prSets.map { it.day }.toSet() }
@@ -90,7 +98,7 @@ fun HomeScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit, 
     val best = Calc.bestStreak(intensityByDay.keys)
 
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
-    val sessionsThisWeek = workouts.count { it.day in monday..todayEpoch }
+    val sessionsThisWeek = intensityByDay.keys.count { it in monday..todayEpoch }
     val monthStart = today.withDayOfMonth(1).toEpochDay()
     val prsThisMonth = prSets.count { it.day >= monthStart }
     val month = today.month.getDisplayName(TextStyle.SHORT, Locale.US).uppercase()
@@ -125,7 +133,8 @@ fun HomeScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit, 
                     DayDetail(
                         day = d,
                         sessions = workouts.filter { it.day == d },
-                        prs = prSets.filter { it.day == d },
+                        sets = lifts.filter { it.day == d },
+                        prIds = prIds,
                     )
                 }
                 HeatLegend()
@@ -168,33 +177,69 @@ fun HomeScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit, 
                 Icon(painterResource(R.drawable.ic_chevron_right), null, tint = RageColors.Ash)
             }
         }
-        item { RageButton("LOG WORKOUT", onLogWorkout, Modifier.staggerIn(4)) }
+        item {
+            val list = badges.orEmpty()
+            if (list.isNotEmpty()) {
+                RageCard(Modifier.staggerIn(4)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Badges", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.weight(1f))
+                        Text(
+                            "SEE ALL ›", style = RageType.LabelCaps, color = RageColors.Gold,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onOpenBadges).padding(6.dp),
+                        )
+                    }
+                    // latest earned first, then the ones you're closest to
+                    val shown = remember(list) {
+                        list.sortedWith(compareByDescending<Badges.Badge> { it.earned }.thenByDescending { it.fraction }).take(4)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        shown.forEach { b -> BadgeTile(b, Modifier.weight(1f), onClick = onOpenBadges) }
+                    }
+                }
+            }
+        }
+        item { RageButton("LOG A SET", onLogSet, Modifier.staggerIn(5)) }
     }
 }
 
 @Composable
-private fun DayDetail(day: Long, sessions: List<Workout>, prs: List<LiftSet>) {
+private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, prIds: Set<Long>) {
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(RageColors.Ember)
             .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(LocalDate.ofEpochDay(day).format(LongDate).uppercase(), style = RageType.LabelCaps, color = RageColors.Gold)
-        if (sessions.isEmpty()) {
-            Text("Rest day.", style = RageType.BodyS, color = RageColors.Ash)
+        val commits = sets.size + sessions.size
+        Text(
+            "${LocalDate.ofEpochDay(day).format(LongDate).uppercase()}  ·  " +
+                if (commits == 0) "REST" else "$commits ${if (commits == 1) "ENTRY" else "ENTRIES"}",
+            style = RageType.LabelCaps, color = RageColors.Gold,
+        )
+        if (commits == 0) {
+            Text("Nothing logged. Rest counts too.", style = RageType.BodyS, color = RageColors.Ash)
         }
         sessions.forEach { w ->
             Text(
-                "${w.type} · ${w.minutes} min · ${Intensities[(w.intensity - 1).coerceIn(0, 3)]}",
+                "● ${w.type} · ${w.minutes} min · ${Intensities[(w.intensity - 1).coerceIn(0, 3)]}",
                 style = RageType.BodyS, color = RageColors.Bone,
             )
         }
-        prs.forEach { s ->
+        // one line per exercise, like a commit summary
+        sets.groupBy { Calc.liftKey(it.lift) }.values.forEach { group ->
+            val first = group.first()
+            val hasPr = group.any { it.id in prIds }
+            val detail = if (first.bodyweight) {
+                "${group.sumOf { it.reps }} reps"
+            } else {
+                "top ${group.maxOf { it.weightKg }.oneDecimal()} kg"
+            }
             Text(
-                "PR: ${s.lift} ${s.weightKg.oneDecimal()} kg × ${s.reps}  (e1RM ${Calc.e1rm(s).oneDecimal()})",
-                style = RageType.BodyS, color = RageColors.Gold,
+                "● ${first.lift} · ${group.size} ${if (group.size == 1) "set" else "sets"} · $detail" + if (hasPr) "  · PR" else "",
+                style = RageType.BodyS,
+                color = if (hasPr) RageColors.Gold else RageColors.Bone,
             )
         }
     }
@@ -243,7 +288,7 @@ private fun HeroCard(
                     Text(" DAY STREAK", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.padding(bottom = 14.dp))
                 }
                 Text(
-                    if (streak == 0) "Log a session today to start the chain." else "Don't break the chain.",
+                    if (streak == 0) "Log one set today to start the chain." else "Don't break the chain.",
                     style = RageType.BodyS, color = RageColors.Ash,
                 )
             }
@@ -259,7 +304,7 @@ private fun HeroCard(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row {
                 Text("THIS WEEK", style = RageType.LabelSmall, color = RageColors.Ash, modifier = Modifier.weight(1f))
-                Text("${countUp(sessionsThisWeek)} / $weeklyGoal SESSIONS", style = RageType.LabelSmall, color = RageColors.Bone)
+                Text("${countUp(sessionsThisWeek)} / $weeklyGoal DAYS", style = RageType.LabelSmall, color = RageColors.Bone)
             }
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(RageColors.Ember)) {
                 Box(

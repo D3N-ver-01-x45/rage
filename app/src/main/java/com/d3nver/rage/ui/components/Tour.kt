@@ -65,10 +65,10 @@ data class TourStep(val target: String?, val title: String, val body: String)
 val RageTourSteps = listOf(
     TourStep(null, "Rise up, soldier.", "I'm your Flame Helm. Quick tour: 5 stops, about 20 seconds. Skip whenever you want."),
     TourStep("hero", "Your streak", "Train any day and the chain grows. Miss two days and it resets. Don't let it."),
-    TourStep("heatmap", "Your war map", "Every square is a day. Darker red = harder session, gold = PR day. Tap a square to see what you did."),
-    TourStep("fab", "Log anything", "Tap + to log a workout, a heavy set, food or your weight. Swipe any row left to delete it."),
-    TourStep("nav", "Your pages", "Train, PRs and Food each have their own page with charts that grow as you log."),
-    TourStep("lock", "Locked down", "Tap the lock to hide Rage instantly. It also locks whenever you leave. Nothing ever leaves this phone."),
+    TourStep("heatmap", "Your war map", "Like GitHub: every set you log is a commit and fills in its day by itself. More sets = darker red, gold = PR day. Tap a square to see that day."),
+    TourStep("fab", "Log anything", "Tap + to log a set, a run or class, food or your weight. No check-in needed. Swipe any row left to delete it."),
+    TourStep("nav", "Your pages", "Train, Lifts and Food each have their own page with charts that grow as you log."),
+    TourStep(null, "Locked down", "Rage locks itself the moment you leave the app. Your fingerprint or PIN opens it again. Nothing ever leaves this phone."),
 )
 
 /** Where each tour target sits on screen, filled in by Modifier.tourTarget. */

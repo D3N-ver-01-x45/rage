@@ -55,3 +55,41 @@ class CalcTest {
         assertTrue(grid.none { it.future })
     }
 }
+
+class BodyweightAndTrendTest {
+    @Test fun bodyweight_scoresByReps() {
+        val sets = listOf(
+            LiftSet(1, 1, "Pull-ups", 0.0, 8, bodyweight = true),
+            LiftSet(2, 2, "Pull-ups", 10.0, 6, bodyweight = true), // fewer reps: not a PR
+            LiftSet(3, 3, "pull-ups", 0.0, 10, bodyweight = true), // PR
+        )
+        assertEquals(setOf(1L, 3L), Calc.prSetIds(sets))
+    }
+
+    @Test fun trends_compareWithLastSession() {
+        val sets = listOf(
+            LiftSet(1, 1, "Bench", 80.0, 5),
+            LiftSet(2, 2, "Bench", 70.0, 5),  // down vs day 1
+            LiftSet(3, 3, "Bench", 75.0, 5),  // up vs day 2, still below best
+            LiftSet(4, 4, "Bench", 85.0, 5),  // PR
+        )
+        val t = Calc.trends(sets)
+        assertEquals(Calc.Trend.FIRST, t[1]!!.trend)
+        assertEquals(Calc.Trend.DOWN, t[2]!!.trend)
+        assertEquals(Calc.Trend.UP, t[3]!!.trend)
+        assertEquals(Calc.Trend.PR, t[4]!!.trend)
+    }
+}
+
+class ContributionTest {
+    @org.junit.Test
+    fun everySetMarksItsDay() {
+        val sets = (1..9).map { com.d3nver.rage.data.LiftSet(id = it.toLong(), day = 10, lift = "Pull-ups", weightKg = 0.0, reps = 8, bodyweight = true) } +
+            com.d3nver.rage.data.LiftSet(id = 20, day = 11, lift = "Squat", weightKg = 100.0, reps = 5)
+        val levels = Calc.activityLevels(emptyList(), sets)
+        org.junit.Assert.assertEquals(setOf(10L, 11L), levels.keys)
+        org.junit.Assert.assertEquals(3, levels[10])
+        org.junit.Assert.assertEquals(1, levels[11])
+        org.junit.Assert.assertEquals(2, Calc.currentStreak(levels.keys, 11))
+    }
+}

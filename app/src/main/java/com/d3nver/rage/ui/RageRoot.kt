@@ -27,9 +27,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.d3nver.rage.domain.Badges
+import com.d3nver.rage.ui.components.BadgeUnlockBanner
 import com.d3nver.rage.ui.components.BottomNav
 import com.d3nver.rage.ui.components.LocalTour
 import com.d3nver.rage.ui.components.LocalUndo
@@ -39,6 +43,7 @@ import com.d3nver.rage.ui.components.RageTourSteps
 import com.d3nver.rage.ui.components.Tab
 import com.d3nver.rage.ui.components.TourOverlay
 import com.d3nver.rage.ui.components.TourState
+import com.d3nver.rage.ui.screens.BadgesScreen
 import com.d3nver.rage.ui.screens.BodyScreen
 import com.d3nver.rage.ui.screens.FoodScreen
 import com.d3nver.rage.ui.screens.HomeScreen
@@ -53,16 +58,19 @@ import kotlinx.coroutines.launch
 private sealed interface Page {
     data class OfTab(val tab: Tab) : Page
     data object Body : Page
+    data object Badges : Page
 }
 
 private const val UI_PREFS = "rage_ui"
 private const val TOUR_DONE = "tour_done_v1"
+private const val BADGES_SEEN = "badges_seen"
 
 /** Bottom tabs (Home, Train, PRs, Food) plus the Body screen opened from Home or Food. */
 @Composable
 fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var showBody by rememberSaveable { mutableStateOf(false) }
+    var showBadges by rememberSaveable { mutableStateOf(false) }
     var logWorkout by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     // a log dialog the + menu asked for, picked up by the page that owns it
@@ -89,6 +97,35 @@ fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainVie
         tour.step = 0
     }
 
+    // badge unlocks: in-app banner only, never a notification
+    val badges by vm.badges.collectAsStateWithLifecycle()
+    var banner by remember { mutableStateOf<Badges.Badge?>(null) }
+    var bannerVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(badges) {
+        val list = badges ?: return@LaunchedEffect
+        val earned = list.filter { it.earned }.map { it.id }.toSet()
+        val seen = prefs.getStringSet(BADGES_SEEN, null)
+        if (seen == null) {
+            // first run of v0.4: count what you already have as seen, no banner flood
+            prefs.edit().putStringSet(BADGES_SEEN, earned).apply()
+            return@LaunchedEffect
+        }
+        val fresh = list.filter { it.earned && it.id !in seen }
+        if (fresh.isEmpty()) return@LaunchedEffect
+        prefs.edit().putStringSet(BADGES_SEEN, seen + earned).apply()
+        try {
+            for (b in fresh.take(3)) {
+                banner = b
+                bannerVisible = true
+                delay(2800)
+                bannerVisible = false
+                delay(320)
+            }
+        } finally {
+            bannerVisible = false
+        }
+    }
+
     val undo: (String, () -> Unit) -> Unit = { message, restore ->
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
@@ -99,13 +136,18 @@ fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainVie
 
     BackHandler(enabled = menuOpen) { menuOpen = false }
     BackHandler(enabled = tour.running) { finishTour() }
-    BackHandler(enabled = showBody) { showBody = false }
-    BackHandler(enabled = !showBody && tab != Tab.Home) { tab = Tab.Home }
+    BackHandler(enabled = showBody || showBadges) { showBody = false; showBadges = false }
+    BackHandler(enabled = !showBody && !showBadges && tab != Tab.Home) { tab = Tab.Home }
 
-    val page: Page = if (showBody) Page.Body else Page.OfTab(tab)
+    val page: Page = when {
+        showBadges -> Page.Badges
+        showBody -> Page.Body
+        else -> Page.OfTab(tab)
+    }
 
     fun pick(action: QuickAction) {
         menuOpen = false
+        showBadges = false
         when (action) {
             QuickAction.Workout -> logWorkout = true
             QuickAction.Lift -> { showBody = false; tab = Tab.Prs; pending = action }
@@ -130,10 +172,10 @@ fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainVie
                 },
                 bottomBar = {
                     BottomNav(
-                        selected = if (showBody) null else tab,
+                        selected = if (showBody || showBadges) null else tab,
                         fabOpen = menuOpen,
                         onFab = { menuOpen = !menuOpen },
-                    ) { tab = it; showBody = false; menuOpen = false }
+                    ) { tab = it; showBody = false; showBadges = false; menuOpen = false }
                 },
             ) { padding ->
                 Box(Modifier.padding(padding)) {
@@ -148,12 +190,18 @@ fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainVie
                         label = "page",
                     ) { p ->
                         when (p) {
+                            Page.Badges -> BadgesScreen(vm, onLock, onBack = { showBadges = false })
                             Page.Body -> BodyScreen(
                                 vm, onLock, onBack = { showBody = false }, onReplayTour = replayTour,
                                 openLog = pending == QuickAction.Weight, onLogOpened = { pending = null },
                             )
                             is Page.OfTab -> when (p.tab) {
-                                Tab.Home -> HomeScreen(vm, onLock, onLogWorkout = { logWorkout = true }, onOpenBody = { showBody = true })
+                                Tab.Home -> HomeScreen(
+                                    vm, onLock,
+                                    onLogSet = { pick(QuickAction.Lift) },
+                                    onOpenBody = { showBody = true },
+                                    onOpenBadges = { showBadges = true },
+                                )
                                 Tab.Train -> TrainScreen(vm, onLock, onLogWorkout = { logWorkout = true })
                                 Tab.Prs -> PrScreen(vm, onLock, openLog = pending == QuickAction.Lift, onLogOpened = { pending = null })
                                 Tab.Food -> FoodScreen(
@@ -165,6 +213,10 @@ fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainVie
                     }
                 }
             }
+            BadgeUnlockBanner(
+                banner, bannerVisible,
+                Modifier.align(Alignment.TopCenter),
+            ) { bannerVisible = false; showBody = false; showBadges = true }
             QuickLogMenu(open = menuOpen, onPick = ::pick, onDismiss = { menuOpen = false })
             TourOverlay(tour, RageTourSteps, onFinish = finishTour)
         }
@@ -176,4 +228,5 @@ fun RageRoot(onLock: () -> Unit, vm: MainViewModel = viewModel(factory = MainVie
 private fun order(p: Page): Int = when (p) {
     is Page.OfTab -> p.tab.ordinal
     Page.Body -> 10
+    Page.Badges -> 11
 }

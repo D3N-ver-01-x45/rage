@@ -13,7 +13,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -120,9 +123,9 @@ fun Heatmap(
 @Composable
 fun HeatLegend() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Rest", style = RageType.Caption, color = RageColors.Ash)
+        Text("Less", style = RageType.Caption, color = RageColors.Ash)
         RageColors.Heat.forEach { Swatch(it) }
-        Text("Beast", style = RageType.Caption, color = RageColors.Ash)
+        Text("More", style = RageType.Caption, color = RageColors.Ash)
         Swatch(RageColors.Gold)
         Text("PR day", style = RageType.Caption, color = RageColors.Ash)
     }
@@ -250,3 +253,110 @@ fun TargetBar(eaten: Int, target: Int, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/**
+ * The honest chart for one exercise.
+ * Red line = your real best set each session, ups AND downs.
+ * Dashed gold step = your PR ceiling (best ever so far).
+ * Dots: gold = new PR, bone = up vs last session, ash = down.
+ */
+@Composable
+fun ProgressChart(points: List<Pair<Long, Double>>, unit: String, modifier: Modifier = Modifier) {
+    if (points.size < 2) {
+        EmptyNote("Log this on two different days to see your ups and downs.")
+        return
+    }
+    val draw = appearProgress(750, key = points)
+    val ceiling = remember(points) {
+        var best = Double.NEGATIVE_INFINITY
+        points.map { (_, v) -> best = maxOf(best, v); best }
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Canvas(Modifier.weight(1f).height(120.dp)) {
+                val minV = points.minOf { it.second }
+                val maxV = points.maxOf { it.second }
+                val pad = (maxV - minV).coerceAtLeast(1.0) * 0.18
+                val lo = minV - pad
+                val hi = maxV + pad
+                val minX = points.first().first
+                val spanX = (points.last().first - minX).coerceAtLeast(1)
+                val inset = 6.dp.toPx()
+                fun x(day: Long) = inset + (day - minX).toFloat() / spanX * (size.width - 2 * inset)
+                fun y(v: Double) = (size.height - ((v - lo) / (hi - lo)) * size.height).toFloat()
+                val revealX = inset + draw * (size.width - 2 * inset)
+
+                listOf(0.25f, 0.5f, 0.75f).forEach { f ->
+                    drawLine(RageColors.Scar, Offset(0f, size.height * f), Offset(size.width, size.height * f), 1.dp.toPx())
+                }
+                clipRect(right = revealX + 1f) {
+                    // PR ceiling as a dashed step line
+                    val step = Path()
+                    points.forEachIndexed { i, (d, _) ->
+                        val yy = y(ceiling[i])
+                        if (i == 0) step.moveTo(x(d), yy) else {
+                            step.lineTo(x(d), y(ceiling[i - 1]))
+                            step.lineTo(x(d), yy)
+                        }
+                    }
+                    drawPath(
+                        step, RageColors.Gold.copy(alpha = 0.7f),
+                        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+                    )
+                    // real sessions
+                    val line = Path()
+                    points.forEachIndexed { i, (d, v) -> if (i == 0) line.moveTo(x(d), y(v)) else line.lineTo(x(d), y(v)) }
+                    val fill = Path().apply {
+                        addPath(line)
+                        lineTo(x(points.last().first), size.height)
+                        lineTo(x(points.first().first), size.height)
+                        close()
+                    }
+                    drawPath(fill, Brush.verticalGradient(listOf(RageColors.Maroon.copy(alpha = 0.45f), Color.Transparent)))
+                    drawPath(line, RageColors.Rage, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+                points.forEachIndexed { i, (d, v) ->
+                    if (x(d) > revealX) return@forEachIndexed
+                    val isPr = i == 0 || v > ceiling[i - 1] + 1e-9
+                    val color = when {
+                        isPr -> RageColors.Gold
+                        v >= points[i - 1].second -> RageColors.Bone
+                        else -> RageColors.Ash
+                    }
+                    if (isPr) drawCircle(RageColors.Gold.copy(alpha = 0.25f), 7.dp.toPx(), Offset(x(d), y(v)))
+                    drawCircle(RageColors.Void, 4.dp.toPx(), Offset(x(d), y(v)))
+                    drawCircle(color, 3.dp.toPx(), Offset(x(d), y(v)))
+                }
+            }
+            Column(Modifier.height(120.dp).padding(start = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Text(points.maxOf { it.second }.short(), style = RageType.Caption, color = RageColors.Ash)
+                Text(unit, style = RageType.Caption, color = RageColors.Ash)
+                Text(points.minOf { it.second }.short(), style = RageType.Caption, color = RageColors.Ash)
+            }
+        }
+        val first = points.first().first
+        val last = points.last().first
+        Row(Modifier.fillMaxWidth().padding(end = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(0.0, 0.5, 1.0).forEach { f ->
+                val d = LocalDate.ofEpochDay(first + ((last - first) * f).toLong())
+                Text(d.format(ShortDate), style = RageType.Caption, color = RageColors.Ash)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            LegendDot(RageColors.Gold, "PR")
+            LegendDot(RageColors.Bone, "Up")
+            LegendDot(RageColors.Ash, "Down")
+            Text("- - best so far", style = RageType.Caption, color = RageColors.Gold.copy(alpha = 0.8f))
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        Text(label, style = RageType.Caption, color = RageColors.Ash)
+    }
+}
+
+private fun Double.short(): String = if (this % 1.0 == 0.0) toInt().toString() else oneDecimal()

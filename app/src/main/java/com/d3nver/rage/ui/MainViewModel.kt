@@ -12,6 +12,7 @@ import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.data.Profile
 import com.d3nver.rage.data.RageDatabase
 import com.d3nver.rage.data.Workout
+import com.d3nver.rage.domain.Badges
 import com.d3nver.rage.domain.Calc
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +59,16 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
             goal = Calc.Goal.valueOf(p.goal),
         )
     }.state(null)
+
+    val foodDays = db.food().loggedDays().state(0)
+
+    /** null until the database has answered, so a fresh start never looks like "everything just unlocked". */
+    val badges: StateFlow<List<Badges.Badge>?> =
+        combine(
+            db.workouts().all(), db.lifts().all(), db.bodyWeight().all(), db.food().loggedDays(), db.profile().get(),
+        ) { w, l, bw, fd, p ->
+            Badges.compute(w, l, bw, fd, p?.weeklySessions ?: 4)
+        }.state(null)
 
     fun setFoodDay(day: LocalDate) {
         _foodDay.value = minOf(day, LocalDate.now())
