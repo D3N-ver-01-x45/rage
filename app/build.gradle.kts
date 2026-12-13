@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.d3nver.rage"
-    compileSdk = 36
+    compileSdk = 37      // newest Compose + biometric need the Android 17 SDK to compile against
 
     defaultConfig {
         applicationId = "com.d3nver.rage"
