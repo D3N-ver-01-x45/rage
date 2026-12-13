@@ -147,7 +147,7 @@ private fun LogLiftDialog(options: List<String>, initial: String, onDismiss: () 
         }
         if (valid) {
             Text(
-                "Estimated 1RM: ${Calc.epley(w!!, r!!).oneDecimal()} kg",
+                "Estimated 1RM: ${Calc.epley(w, r).oneDecimal()} kg",
                 style = RageType.BodyS, color = RageColors.Gold,
             )
         }
