@@ -1,6 +1,16 @@
 package com.d3nver.rage.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -148,13 +158,20 @@ fun RageButton(
     enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(12.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
+    val glow by animateDpAsState(if (enabled) 10.dp else 0.dp, label = "glow")
     Row(
         modifier
             .fillMaxWidth()
-            .shadow(if (enabled) 10.dp else 0.dp, shape, ambientColor = RageColors.Rage, spotColor = RageColors.Rage)
+            .pressScale(interaction)
+            .shadow(glow, shape, ambientColor = RageColors.Rage, spotColor = RageColors.Rage)
             .clip(shape)
             .background(if (enabled) RageColors.Blood else RageColors.Scar)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            }
             .padding(vertical = 16.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -209,15 +226,24 @@ fun RowScope.StatTile(value: String, label: String, valueColor: Color = RageColo
 @Composable
 fun RageChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
+    val bg by animateColorAsState(if (selected) RageColors.Blood else RageColors.Ember, label = "chipBg")
+    val fg by animateColorAsState(if (selected) RageColors.Bone else RageColors.Ash, label = "chipFg")
+    val border by animateColorAsState(if (selected) RageColors.Blood else RageColors.Scar, label = "chipBorder")
     Box(
         Modifier
+            .pressScale(interaction, 0.92f)
             .clip(shape)
-            .background(if (selected) RageColors.Blood else RageColors.Ember)
-            .then(if (selected) Modifier else Modifier.border(BorderStroke(1.dp, RageColors.Scar), shape))
-            .clickable(onClick = onClick)
+            .background(bg)
+            .border(BorderStroke(1.dp, border), shape)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
-        Text(text, style = RageType.Chip, color = if (selected) RageColors.Bone else RageColors.Ash)
+        Text(text, style = RageType.Chip, color = fg)
     }
 }
 
@@ -385,6 +411,7 @@ enum class Tab(val label: String, val icon: Int) {
 
 @Composable
 fun BottomNav(selected: Tab?, onSelect: (Tab) -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().background(RageColors.Coal)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(RageColors.Scar))
         Row(
@@ -397,29 +424,36 @@ fun BottomNav(selected: Tab?, onSelect: (Tab) -> Unit) {
         ) {
             Tab.entries.forEach { tab ->
                 val active = tab == selected
+                val indicatorW by animateDpAsState(if (active) 24.dp else 0.dp, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "ind")
+                val iconTint by animateColorAsState(if (active) RageColors.Rage else RageColors.Ash, label = "navIcon")
+                val labelColor by animateColorAsState(if (active) RageColors.Bone else RageColors.Ash, label = "navLabel")
+                val lift by animateDpAsState(if (active) (-2).dp else 0.dp, label = "navLift")
                 Column(
                     Modifier
                         .width(72.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { onSelect(tab) }
+                        .clickable {
+                            if (!active) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(tab)
+                        }
                         .padding(top = 0.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(
                         Modifier
-                            .width(24.dp)
+                            .width(indicatorW)
                             .height(3.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(if (active) RageColors.Rage else Color.Transparent)
+                            .background(RageColors.Rage)
                     )
                     Spacer(Modifier.height(6.dp))
                     Icon(
                         painterResource(tab.icon), tab.label,
-                        tint = if (active) RageColors.Rage else RageColors.Ash,
-                        modifier = Modifier.size(24.dp),
+                        tint = iconTint,
+                        modifier = Modifier.size(24.dp).offset(y = lift),
                     )
-                    Text(tab.label, style = RageType.Nav, color = if (active) RageColors.Bone else RageColors.Ash)
+                    Text(tab.label, style = RageType.Nav, color = labelColor)
                 }
             }
         }

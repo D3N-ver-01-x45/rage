@@ -1,5 +1,8 @@
 package com.d3nver.rage.ui.screens
 
+import com.d3nver.rage.ui.components.LocalUndo
+import com.d3nver.rage.ui.components.SwipeToDelete
+import com.d3nver.rage.ui.components.countUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +35,7 @@ import java.time.LocalDate
 fun TrainScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit) {
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<Workout?>(null) }
+    val undo = LocalUndo.current
     val today = remember { LocalDate.now().toEpochDay() }
     val last30 = workouts.filter { it.day > today - 30 }
 
@@ -43,16 +47,19 @@ fun TrainScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit)
         item { BrushHeader("TRAIN", "SESSIONS  ·  ${workouts.size} LOGGED", onLock, seed = 11) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("${last30.size}", "SESSIONS · 30D")
-                StatTile(last30.sumOf { it.minutes }.grouped(), "MINUTES · 30D")
-                StatTile("${last30.count { it.intensity == 4 }}", "BEAST DAYS", valueColor = RageColors.Rage)
+                StatTile("${countUp(last30.size)}", "SESSIONS · 30D")
+                StatTile(countUp(last30.sumOf { it.minutes }).grouped(), "MINUTES · 30D")
+                StatTile("${countUp(last30.count { it.intensity == 4 })}", "BEAST DAYS", valueColor = RageColors.Rage)
             }
         }
         item { RageButton("LOG WORKOUT", onLogWorkout) }
         item { SectionTitle("History") }
         if (workouts.isEmpty()) item { EmptyNote("No sessions yet. Every chain starts with one.") }
         items(workouts, key = { it.id }) { w ->
-            DataRow(
+            SwipeToDelete(
+                onDelete = { vm.deleteWorkout(w); undo("${w.type} deleted") { vm.addWorkout(w) } },
+                modifier = Modifier.animateItem(),
+            ) { DataRow(
                 title = w.type,
                 subtitle = buildString {
                     append(Intensities[(w.intensity - 1).coerceIn(0, 3)])
@@ -64,7 +71,7 @@ fun TrainScreen(vm: MainViewModel, onLock: () -> Unit, onLogWorkout: () -> Unit)
                 unit = "MIN",
                 valueColor = RageColors.Heat[w.intensity.coerceIn(1, 4)],
                 onClick = { toDelete = w },
-            )
+            ) }
         }
     }
     toDelete?.let { w ->

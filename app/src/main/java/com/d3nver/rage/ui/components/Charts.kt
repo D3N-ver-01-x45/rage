@@ -1,6 +1,22 @@
 package com.d3nver.rage.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,27 +47,68 @@ import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 import java.time.LocalDate
 
-/** GitHub-style training grid: one column per week, Monday at the top. */
+/**
+ * GitHub-style training grid: one column per week, Monday at the top.
+ * Cells sweep in column by column, and tapping a cell selects that day.
+ */
 @Composable
-fun Heatmap(days: List<Calc.HeatDay>, modifier: Modifier = Modifier) {
+fun Heatmap(
+    days: List<Calc.HeatDay>,
+    modifier: Modifier = Modifier,
+    selectedDay: Long? = null,
+    onSelect: (Long?) -> Unit = {},
+) {
     val weeks = days.chunked(7)
+    val appear = appearProgress(900)
+    val haptics = LocalHapticFeedback.current
+    val pulse by rememberInfiniteTransition(label = "today").animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "todayPulse",
+    )
+    val todayIndex = days.indexOfLast { !it.future }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val gap = 3.dp
         val cell = (maxWidth - gap * (weeks.size - 1)) / weeks.size
-        Canvas(Modifier.fillMaxWidth().height(cell * 7 + gap * 6)) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(cell * 7 + gap * 6)
+                .pointerInput(days) {
+                    detectTapGestures { pos ->
+                        val step = (cell + gap).toPx()
+                        val col = (pos.x / step).toInt()
+                        val row = (pos.y / step).toInt()
+                        val d = weeks.getOrNull(col)?.getOrNull(row)
+                        if (d != null && !d.future) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(if (d.day == selectedDay) null else d.day)
+                        }
+                    }
+                }
+        ) {
             val c = cell.toPx()
             val g = gap.toPx()
             val r = CornerRadius(3.dp.toPx())
             weeks.forEachIndexed { col, week ->
+                // each column fades/grows in slightly after the one before it
+                val local = ((appear * (weeks.size + 4) - col) / 4f).coerceIn(0f, 1f)
+                val sz = c * (0.4f + 0.6f * local)
+                val shift = (c - sz) / 2
                 week.forEachIndexed { row, d ->
-                    val topLeft = Offset(col * (c + g), row * (c + g))
-                    when {
-                        d.future -> {
-                            drawRoundRect(RageColors.Coal, topLeft, Size(c, c), r)
-                            drawRoundRect(RageColors.Scar, topLeft, Size(c, c), r, style = Stroke(1.dp.toPx()))
-                        }
-                        d.pr -> drawRoundRect(RageColors.Gold, topLeft, Size(c, c), r)
-                        else -> drawRoundRect(RageColors.Heat[d.level], topLeft, Size(c, c), r)
+                    val topLeft = Offset(col * (c + g) + shift, row * (c + g) + shift)
+                    val color = when {
+                        d.future -> RageColors.Coal
+                        d.pr -> RageColors.Gold
+                        else -> RageColors.Heat[d.level]
+                    }
+                    drawRoundRect(color.copy(alpha = local), topLeft, Size(sz, sz), r)
+                    if (d.future) drawRoundRect(RageColors.Scar.copy(alpha = local), topLeft, Size(sz, sz), r, style = Stroke(1.dp.toPx()))
+                    val index = col * 7 + row
+                    if (index == todayIndex && selectedDay == null) {
+                        drawRoundRect(RageColors.Bone.copy(alpha = pulse * local), topLeft, Size(sz, sz), r, style = Stroke(1.5.dp.toPx()))
+                    }
+                    if (d.day == selectedDay) {
+                        drawRoundRect(RageColors.White, topLeft - Offset(1.5f, 1.5f), Size(sz + 3f, sz + 3f), r, style = Stroke(2.dp.toPx()))
                     }
                 }
             }
@@ -77,7 +134,7 @@ private fun Swatch(color: Color) {
 
 /**
  * Trend line from the PR screen: gold line, red dots, maroon fill, last point bigger.
- * points = (epochDay, value), oldest first.
+ * The line draws itself in from left to right. points = (epochDay, value), oldest first.
  */
 @Composable
 fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) {
@@ -85,6 +142,7 @@ fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) 
         EmptyNote("Log on two different days to see your trend.")
         return
     }
+    val draw = appearProgress(1000, key = points)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(Modifier.fillMaxWidth().height(80.dp)) {
             val minV = points.minOf { it.second }
@@ -103,17 +161,29 @@ fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) 
             }
             val line = Path()
             points.forEachIndexed { i, (d, v) -> if (i == 0) line.moveTo(x(d), y(v)) else line.lineTo(x(d), y(v)) }
-            val fill = Path().apply {
-                addPath(line)
-                lineTo(x(points.last().first), size.height)
-                lineTo(x(points.first().first), size.height)
-                close()
+            val revealX = inset + draw * (size.width - 2 * inset)
+
+            clipRect(right = revealX + 1f) {
+                val fill = Path().apply {
+                    addPath(line)
+                    lineTo(x(points.last().first), size.height)
+                    lineTo(x(points.first().first), size.height)
+                    close()
+                }
+                drawPath(fill, Brush.verticalGradient(listOf(RageColors.Maroon.copy(alpha = 0.55f), Color.Transparent)))
             }
-            drawPath(fill, Brush.verticalGradient(listOf(RageColors.Maroon.copy(alpha = 0.55f), Color.Transparent)))
-            drawPath(line, RageColors.Gold, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            points.dropLast(1).forEach { (d, v) -> drawCircle(RageColors.Rage, 2.5.dp.toPx(), Offset(x(d), y(v))) }
-            val (ld, lv) = points.last()
-            drawCircle(RageColors.Gold, 4.dp.toPx(), Offset(x(ld), y(lv)))
+            val measure = PathMeasure().apply { setPath(line, false) }
+            val partial = Path()
+            measure.getSegment(0f, measure.length * draw, partial, true)
+            drawPath(partial, RageColors.Gold, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            points.dropLast(1).forEach { (d, v) ->
+                if (x(d) <= revealX) drawCircle(RageColors.Rage, 2.5.dp.toPx(), Offset(x(d), y(v)))
+            }
+            if (draw >= 0.98f) {
+                val (ld, lv) = points.last()
+                drawCircle(RageColors.Gold.copy(alpha = 0.25f), 8.dp.toPx(), Offset(x(ld), y(lv)))
+                drawCircle(RageColors.Gold, 4.dp.toPx(), Offset(x(ld), y(lv)))
+            }
         }
         val first = points.first().first
         val last = points.last().first
@@ -122,6 +192,44 @@ fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) 
                 val d = LocalDate.ofEpochDay(first + ((last - first) * f).toLong())
                 Text(d.format(ShortDate), style = RageType.Caption, color = RageColors.Ash)
             }
+        }
+    }
+}
+
+/**
+ * Calorie ring: fills clockwise to your target, turns amber if you go over.
+ * The number in the middle counts up.
+ */
+@Composable
+fun CalorieRing(eaten: Int, target: Int?, modifier: Modifier = Modifier) {
+    val frac = if (target != null && target > 0) eaten.toFloat() / target else 0f
+    val sweep by animateFloatAsState(
+        frac.coerceIn(0f, 1f),
+        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessVeryLow),
+        label = "ring",
+    )
+    val over = target != null && eaten > target
+    val ringColor by animateColorAsState(if (over) RageColors.Amber else RageColors.Rage, label = "ringColor")
+    val shown = countUp(eaten)
+    Box(modifier.size(170.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(170.dp)) {
+            val stroke = 14.dp.toPx()
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val tl = Offset(stroke / 2, stroke / 2)
+            drawArc(RageColors.Ember, -90f, 360f, false, tl, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (sweep > 0f) {
+                drawArc(
+                    Brush.sweepGradient(listOf(RageColors.Blood, ringColor, RageColors.Blood)),
+                    -90f, 360f * sweep, false, tl, arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(shown.grouped(), style = RageType.NumberXL.copy(fontSize = RageType.NumberXL.fontSize * 0.8f), color = RageColors.Bone)
+            Text(
+                if (target != null) "of ${target.grouped()} kcal" else "kcal",
+                style = RageType.BodyS, color = RageColors.Ash,
+            )
         }
     }
 }

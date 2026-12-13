@@ -73,6 +73,7 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         db.food().insert(FoodEntry(day = _foodDay.value.toEpochDay(), name = name.trim(), kcal = kcal, proteinG = proteinG))
     }
     fun deleteFood(f: FoodEntry) = viewModelScope.launch { db.food().delete(f) }
+    fun restoreFood(f: FoodEntry) = viewModelScope.launch { db.food().insert(f) }
 
     fun addWeight(w: BodyWeight) = viewModelScope.launch { db.bodyWeight().insert(w) }
     fun deleteWeight(w: BodyWeight) = viewModelScope.launch { db.bodyWeight().delete(w) }

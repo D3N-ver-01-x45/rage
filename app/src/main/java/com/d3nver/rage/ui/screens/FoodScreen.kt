@@ -1,5 +1,8 @@
 package com.d3nver.rage.ui.screens
 
+import com.d3nver.rage.ui.components.LocalUndo
+import com.d3nver.rage.ui.components.SwipeToDelete
+import com.d3nver.rage.ui.components.CalorieRing
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,7 +35,6 @@ import com.d3nver.rage.ui.components.RageChip
 import com.d3nver.rage.ui.components.RageDialog
 import com.d3nver.rage.ui.components.RageTextField
 import com.d3nver.rage.ui.components.SectionTitle
-import com.d3nver.rage.ui.components.TargetBar
 import com.d3nver.rage.ui.components.grouped
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
@@ -45,6 +47,7 @@ fun FoodScreen(vm: MainViewModel, onLock: () -> Unit, onOpenBody: () -> Unit) {
     val recent by vm.recentFoods.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<FoodEntry?>(null) }
+    val undo = LocalUndo.current
 
     val eaten = entries.sumOf { it.kcal }
     val protein = entries.sumOf { it.proteinG ?: 0 }
@@ -59,21 +62,15 @@ fun FoodScreen(vm: MainViewModel, onLock: () -> Unit, onOpenBody: () -> Unit) {
         item {
             RageCard {
                 Text("CALORIES", style = RageType.LabelCaps, color = RageColors.Ash)
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(eaten.grouped(), style = RageType.NumberXL, color = RageColors.Bone)
-                    Text(
-                        if (target != null) "/ ${target!!.grouped()} kcal" else "kcal",
-                        style = RageType.BodyM, color = RageColors.Ash,
-                    )
-                }
+                CalorieRing(eaten, target, Modifier.align(Alignment.CenterHorizontally))
                 val t = target
                 if (t != null) {
-                    TargetBar(eaten, t)
                     val left = t - eaten
                     Text(
                         if (left >= 0) "${left.grouped()} kcal left" else "${(-left).grouped()} kcal over target",
                         style = RageType.BodyS,
                         color = if (left >= 0) RageColors.Ash else RageColors.Amber,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                 } else {
                     Text(
@@ -100,13 +97,16 @@ fun FoodScreen(vm: MainViewModel, onLock: () -> Unit, onOpenBody: () -> Unit) {
         item { SectionTitle("Eaten", trailing = "${entries.size} ITEMS") }
         if (entries.isEmpty()) item { EmptyNote("Nothing logged for this day.") }
         items(entries, key = { it.id }) { f ->
-            DataRow(
+            SwipeToDelete(
+                onDelete = { vm.deleteFood(f); undo("${f.name} deleted") { vm.restoreFood(f) } },
+                modifier = Modifier.animateItem(),
+            ) { DataRow(
                 title = f.name,
                 subtitle = f.proteinG?.let { "$it g protein" } ?: "—",
                 value = f.kcal.grouped(),
                 unit = "KCAL",
                 onClick = { toDelete = f },
-            )
+            ) }
         }
     }
 

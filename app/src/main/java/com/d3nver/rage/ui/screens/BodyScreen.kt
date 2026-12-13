@@ -1,5 +1,8 @@
 package com.d3nver.rage.ui.screens
 
+import com.d3nver.rage.ui.components.LocalUndo
+import com.d3nver.rage.ui.components.SwipeToDelete
+import com.d3nver.rage.ui.components.countUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -56,6 +59,7 @@ fun BodyScreen(vm: MainViewModel, onLock: () -> Unit, onBack: () -> Unit) {
     val target by vm.kcalTarget.collectAsStateWithLifecycle()
     var showLog by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<BodyWeight?>(null) }
+    val undo = LocalUndo.current
 
     // profile form state, filled from the saved profile once it loads
     var sex by rememberSaveable { mutableStateOf(Calc.Sex.MALE) }
@@ -103,7 +107,7 @@ fun BodyScreen(vm: MainViewModel, onLock: () -> Unit, onBack: () -> Unit) {
             RageCard {
                 Text("BODY WEIGHT", style = RageType.LabelCaps, color = RageColors.Ash)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(latest?.kg?.oneDecimal() ?: "—", style = RageType.NumberXL, color = RageColors.Bone)
+                    Text(latest?.let { countUp(it.kg).oneDecimal() } ?: "—", style = RageType.NumberXL, color = RageColors.Bone)
                     Text("kg", style = RageType.BodyM, color = RageColors.Ash)
                     if (latest != null && monthAgo != null) {
                         val diff = latest.kg - monthAgo
@@ -151,13 +155,16 @@ fun BodyScreen(vm: MainViewModel, onLock: () -> Unit, onBack: () -> Unit) {
         item { SectionTitle("Weigh-ins") }
         if (weights.isEmpty()) item { EmptyNote("No weigh-ins yet.") }
         items(weights.asReversed(), key = { it.id }) { w ->
-            DataRow(
+            SwipeToDelete(
+                onDelete = { vm.deleteWeight(w); undo("Weigh-in deleted") { vm.addWeight(w) } },
+                modifier = Modifier.animateItem(),
+            ) { DataRow(
                 title = LocalDate.ofEpochDay(w.day).format(ShortDate),
                 subtitle = "Weigh-in",
                 value = w.kg.oneDecimal(),
                 unit = "KG",
                 onClick = { toDelete = w },
-            )
+            ) }
         }
     }
 

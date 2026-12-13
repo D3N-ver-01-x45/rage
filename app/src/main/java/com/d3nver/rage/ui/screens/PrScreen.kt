@@ -1,5 +1,13 @@
 package com.d3nver.rage.ui.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.d3nver.rage.ui.components.LocalUndo
+import com.d3nver.rage.ui.components.SwipeToDelete
+import com.d3nver.rage.ui.components.GoldBurst
+import com.d3nver.rage.ui.components.countUp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -51,6 +59,9 @@ fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(DefaultLifts.first()) }
     var showLog by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<LiftSet?>(null) }
+    var burst by remember { mutableIntStateOf(0) }
+    val undo = LocalUndo.current
+    val haptics = LocalHapticFeedback.current
 
     val options = remember(lifts) {
         (DefaultLifts + lifts.map { it.lift }).distinctBy { it.lowercase() }
@@ -67,6 +78,7 @@ fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
     val gain = if (best != null && bestEightWeeksAgo != null) best - bestEightWeeksAgo else null
     val recent = remember(lifts) { lifts.asReversed().take(12) }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -82,7 +94,7 @@ fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
             RageCard {
                 Text("${selected.uppercase()} · EST. 1RM", style = RageType.LabelCaps, color = RageColors.Ash)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(best?.oneDecimal() ?: "—", style = RageType.NumberXL, color = RageColors.Gold)
+                    Text(best?.let { countUp(it).oneDecimal() } ?: "—", style = RageType.NumberXL, color = RageColors.Gold)
                     Text("kg", style = RageType.CardTitle.copy(fontSize = RageType.BodyM.fontSize), color = RageColors.Ash)
                     if (gain != null && gain > 0) {
                         Text("▲ ${gain.oneDecimal()} kg / 8 wk", style = RageType.BodyS, color = RageColors.Rage)
@@ -94,7 +106,10 @@ fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
         item { SectionTitle("Recent") }
         if (recent.isEmpty()) item { EmptyNote("No lifts yet. Log a heavy set to start your records.") }
         items(recent, key = { it.id }) { s ->
-            DataRow(
+            SwipeToDelete(
+                onDelete = { vm.deleteLift(s); undo("${s.lift} set deleted") { vm.addLift(s) } },
+                modifier = Modifier.animateItem(),
+            ) { DataRow(
                 title = s.lift,
                 subtitle = "${s.weightKg.oneDecimal()} kg × ${s.reps}  ·  ${LocalDate.ofEpochDay(s.day).format(ShortDate)}",
                 value = Calc.e1rm(s).oneDecimal(),
@@ -102,12 +117,23 @@ fun PrScreen(vm: MainViewModel, onLock: () -> Unit) {
                 valueColor = RageColors.Gold,
                 badge = if (s.id in prIds) "NEW PR" else null,
                 onClick = { toDelete = s },
-            )
+            ) }
         }
         item { RageButton("LOG A PR", { showLog = true }) }
     }
+    GoldBurst(burst)
+    }
 
-    if (showLog) LogLiftDialog(options, selected, { showLog = false }) { vm.addLift(it); selected = it.lift }
+    if (showLog) LogLiftDialog(options, selected, { showLog = false }) { set ->
+        // is this better than every earlier set of the same lift?
+        val previousBest = lifts.filter { it.lift.equals(set.lift, ignoreCase = true) }.maxOfOrNull(Calc::e1rm)
+        vm.addLift(set)
+        selected = set.lift
+        if (previousBest == null || Calc.e1rm(set) > previousBest) {
+            burst++
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
     toDelete?.let { s ->
         ConfirmDeleteDialog("${s.lift} ${s.weightKg.oneDecimal()} kg × ${s.reps}", { toDelete = null }) { vm.deleteLift(s) }
     }
