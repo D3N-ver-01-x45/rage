@@ -1,0 +1,67 @@
+package com.d3nver.rage.data
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * All dates are stored as "epoch days" (days since 1970-01-01).
+ * Use LocalDate.ofEpochDay(day) to turn one back into a date.
+ */
+
+/** One training session. intensity: 1 = Easy, 2 = Moderate, 3 = Hard, 4 = Beast. */
+@Entity(tableName = "workouts", indices = [Index("day")])
+data class Workout(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val type: String,
+    val minutes: Int,
+    val intensity: Int,
+    val notes: String = "",
+)
+
+/** One heavy set of a lift, e.g. Squat 120 kg x 5. */
+@Entity(tableName = "lift_sets", indices = [Index("lift"), Index("day")])
+data class LiftSet(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val lift: String,
+    val weightKg: Double,
+    val reps: Int,
+)
+
+@Entity(tableName = "food", indices = [Index("day")])
+data class FoodEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val name: String,
+    val kcal: Int,
+    val proteinG: Int? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "body_weight", indices = [Index("day")])
+data class BodyWeight(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val kg: Double,
+)
+
+/** Single-row table (id is always 1) holding what the calorie target needs. */
+@Entity(tableName = "profile")
+data class Profile(
+    @PrimaryKey val id: Int = 1,
+    val sex: String,          // Calc.Sex name
+    val age: Int,
+    val heightCm: Double,
+    val activity: String,     // Calc.ActivityLevel name
+    val goal: String,         // Calc.Goal name
+    val weeklySessions: Int,  // weekly training goal shown on Home
+)
+
+/** A food you logged before, offered as a one-tap quick add. */
+data class QuickFood(
+    val name: String,
+    val kcal: Int,
+    val proteinG: Int?,
+)
