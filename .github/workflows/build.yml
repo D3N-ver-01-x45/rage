@@ -18,6 +18,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
         # Gradle downloads the Android platform it needs by itself.
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
