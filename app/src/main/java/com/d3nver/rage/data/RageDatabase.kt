@@ -16,9 +16,17 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/** v0.6: sets can have RIR, and the app remembers the split you follow. Keeps all your old data. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE lift_sets ADD COLUMN rir INTEGER")
+        db.execSQL("CREATE TABLE IF NOT EXISTS split_plan (id INTEGER NOT NULL, splitId TEXT NOT NULL, PRIMARY KEY(id))")
+    }
+}
+
 @Database(
-    entities = [Workout::class, LiftSet::class, FoodEntry::class, BodyWeight::class, Profile::class],
-    version = 2,
+    entities = [Workout::class, LiftSet::class, FoodEntry::class, BodyWeight::class, Profile::class, SplitPlan::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class RageDatabase : RoomDatabase() {
@@ -27,6 +35,7 @@ abstract class RageDatabase : RoomDatabase() {
     abstract fun food(): FoodDao
     abstract fun bodyWeight(): BodyWeightDao
     abstract fun profile(): ProfileDao
+    abstract fun splitPlan(): SplitPlanDao
 
     companion object {
         /**
@@ -39,7 +48,7 @@ abstract class RageDatabase : RoomDatabase() {
             val key = DbKey.getOrCreate(context)
             return Room.databaseBuilder(context, RageDatabase::class.java, "rage.db")
                 .openHelperFactory(SupportOpenHelperFactory(key))
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
     }

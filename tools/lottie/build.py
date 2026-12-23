@@ -315,6 +315,50 @@ def icons():
     ])
     icon("other", [shape(circle(x, 12, 1.6), fill(BONE), p={0: (0, 0), 2 + i * 4: (0, 0), 7 + i * 4: (0, -5), 13 + i * 4: (0, 0), 24: (0, 0)}) for i, x in enumerate((5, 12, 19))])
 
+    icon("book", [ln("M12 6C10 4.5 7 4 3 4V18C7 18 10 18.5 12 20C14 18.5 17 18 21 18V4C17 4 14 4.5 12 6Z"),
+                  ln("M12 6V20", **about(12, 13, s={0: (100, 100), 8: (100, 60), 16: (100, 108), 24: (100, 100)}))])
+    icon("moon", [ln("M20 14.5C18.8 15 17.7 15.2 16.5 15.2C12 15.2 8.8 12 8.8 7.5C8.8 6.3 9 5.2 9.5 4C6 5.2 3.8 8.4 3.8 12.2C3.8 16.8 7.4 20.2 12 20.2C15.8 20.2 19 18 20 14.5Z", **about(12, 12, r=wiggle(16)))])
+    icon("flask", [ln("M9 3H15 M10 3V9L5 18C4.3 19.6 5.2 21 7 21H17C18.8 21 19.7 19.6 19 18L14 9V3", **about(12, 21, r=wiggle(9))),
+                   ln("M7.5 15H16.5", p={0: (0, 0), 8: (0, -1.4), 16: (0, .8), 24: (0, 0)})])
+
+
+def splits():
+    """One symbol per training split. All original shapes: the bat is just a bat."""
+    icon("split_full_body", [group([shape(circle(12, 4.6, 2), stroke(BONE, 2)), ln("M12 9V14.5 M6.5 10H17.5 M12 14.5L8 21 M12 14.5L16 21")], **about(12, 21, s=POP))])
+    icon("split_upper_lower", [
+        ln("M4 12H20"),
+        ln("M12 9V3 M8.5 6.2L12 3L15.5 6.2", p={0: (0, 0), 8: (0, -1.6), 16: (0, .6), 24: (0, 0)}),
+        ln("M12 15V21 M8.5 17.8L12 21L15.5 17.8", p={0: (0, 0), 8: (0, 1.6), 16: (0, -.6), 24: (0, 0)}),
+    ])
+    icon("split_ppl", [
+        ln("M4 5H19 M16 2.4L19 5L16 7.6", p={0: (0, 0), 6: (2, 0), 12: (0, 0), 24: (0, 0)}),
+        ln("M20 12H5 M8 9.4L5 12L8 14.6", p={0: (0, 0), 6: (0, 0), 12: (-2, 0), 18: (0, 0), 24: (0, 0)}),
+        ln("M12 16V21.5 M9 19L12 21.5L15 19", p={0: (0, 0), 12: (0, 0), 18: (0, 1.4), 24: (0, 0)}),
+    ])
+    bars = ((4, 14), (8, 9), (12, 4), (16, 9), (20, 14))
+    icon("split_pplul", [ln(f"M{x} 20V{y}", 2.6, **about(x, 20, s={0: (100, 100), 2 + 2 * i: (100, 100), 7 + 2 * i: (100, 45), 13 + 2 * i: (100, 100), 24: (100, 100)})) for i, (x, y) in enumerate(bars)])
+    icon("split_arnold", [ln("M4 18.5C3.6 13.5 5 9.5 7 5.5L10.5 4.5L11.5 7.5L9.2 9C9 11.2 9.4 12.4 10.4 13C13 9.6 19.4 10.4 20.6 15C21 18.8 17 20.5 12 20.5C8 20.5 5 20 4 18.5Z", **about(6, 20, s={0: (100, 100), 7: (94, 94), 14: (106, 110), 24: (100, 100)}))])
+    bat = "M12 8L10.6 5.4L9.4 8.2C7 7.4 4.6 7 1.8 8C3.8 9.8 4.5 12 4.4 14.8C6.4 13.6 8 14 9 16.2C10.2 15.6 11.2 16.6 12 19C12.8 16.6 13.8 15.6 15 16.2C16 14 17.6 13.6 19.6 14.8C19.5 12 20.2 9.8 22.2 8C19.4 7 17 7.4 14.6 8.2L13.4 5.4Z"
+    icon("split_batman", [shape(path(bat), fill(BONE), stroke(BONE, .8), **about(12, 12, s={0: (100, 100), 5: (70, 108), 10: (104, 96), 15: (74, 106), 24: (100, 100)}))])
+    icon("split_bro", [shape(circle(12, 12, 9), stroke(BONE, 2)), shape(circle(12, 12, 4.8), stroke(BONE, 2), **about(12, 12, s=POP)), shape(circle(12, 12, 1.4), fill(BONE))])
+    icon("split_army", [ln(f"M4.5 {y}L12 {y - 4.5}L19.5 {y}", 2.6, p={0: (0, 0), 2 + i * 3: (0, 0), 7 + i * 3: (0, -2), 13 + i * 3: (0, 0), 24: (0, 0)}) for i, y in enumerate((9.5, 14.5, 19.5))])
+    icon("split_spartan", [
+        shape(circle(12, 12, 9.2), stroke(BONE, 2)), ln("M7.6 16.6L12 6.8L16.4 16.6", 2.6, **about(12, 12, s=POP)),
+    ])
+    icon("split_torso_limbs", [ln("M8.5 4L3 7L5 11.4L7.4 10.4V20H16.6V10.4L19 11.4L21 7L15.5 4C14.4 6.6 9.6 6.6 8.5 4Z", **about(12, 20, s=POP))])
+    icon("split_front_back", [
+        ln("M12 3V6 M12 10.5V13.5 M12 18V21"),
+        shape(path("M8.6 7V17L3 12Z"), fill(BONE), stroke(BONE, 1.4), p={0: (0, 0), 9: (-1.6, 0), 24: (0, 0)}),
+        ln("M15.4 7V17L21 12Z", p={0: (0, 0), 9: (1.6, 0), 24: (0, 0)}),
+    ])
+    icon("split_push_pull", [
+        ln("M4 8H20 M16.5 4.6L20 8L16.5 11.4", p={0: (0, 0), 8: (1.8, 0), 24: (0, 0)}),
+        ln("M20 16H4 M7.5 12.6L4 16L7.5 19.4", p={0: (0, 0), 8: (-1.8, 0), 24: (0, 0)}),
+    ])
+    for name, rows in (("421", (4, 2, 1)), ("321", (3, 2, 1))):
+        dots = [(12 + (c - (n - 1) / 2) * 5.4, 19 - r * 7) for r, n in enumerate(rows) for c in range(n)]
+        icon(f"split_{name}", [shape(circle(x, y, 2), fill(BONE), p={0: (0, 0), 1 + 2 * i: (0, 0), 5 + 2 * i: (0, -2.4), 10 + 2 * i: (0, 0), 24: (0, 0)} if 10 + 2 * i < 24 else {0: (0, 0), 24: (0, 0)}) for i, (x, y) in enumerate(dots)])
+
 
 # ============================================================ target muscles
 # One body, front and back. Each file lights up one muscle group.
@@ -340,9 +384,26 @@ MUSCLES = {
     "calves": ("back", "M53 222C50 234 52 246 55 254C60 256 64 254 66 250C70 240 71 230 69 220C64 224 58 224 53 222Z"),
 }
 
+# parts of a muscle, for isolation work
+PARTS = {
+    "upper_chest": ("front", "M78 72C66 68 56 72 53 82C60 79 70 80 78 83Z"),
+    "lower_chest": ("front", "M52.5 86C53 93 60 98 70 97C76 96 78 92 78 87C70 91 60 91 52.5 86Z"),
+    "front_delts": ("front", "M53 66C49 67 46 69 44 72C46 77 47 82 46 87C48 86 49 85 49 84C52 78 54 72 53 66Z"),
+    "side_delts": ("front", "M47 67.5C40 70 36 78 36 88C39 89.5 42 89 45 87.5C46 82 45 76 43 72C44 70 45.5 69 47 67.5Z"),
+    "rear_delts": ("back", "M54 66C43 68 36 75 36 87C41 87 46 85 50 81C53 77 55 72 54 66Z"),
+    "triceps_long": ("back", "M41 88C40 98 39 108 38 117.5C40 117 41.5 116 42 114C46 104 47 94 46 86Z"),
+    "obliques": ("front", "M63 101C58 102 53 102 50 101C52 112 54 122 53 133C56 140 61 145 66 147C62 130 60 114 64 103Z"),
+    "mid_back": ("back", "M78 72C72 76 68 82 66 90C69 96 73 101 78 104Z"),
+    "adductors": ("front", "M66 152C70 158 76 164 79 172L75 202C71 190 66 170 66 152Z"),
+    "side_glutes": ("back", "M54 142C50 148 49 156 50 164C54 158 60 151 68 147C63 144 58 142 54 142Z"),
+    "shins": ("front", "M55 220C53 232 54 246 57 260H62C64 246 65 232 63 220Z"),
+    "soleus": ("back", "M54 244C53 252 55 260 57 266H64C66 260 68 252 68 243C64 249 58 249 54 244Z"),
+    "neck": ("front", "M72 51V60C74 63 77 64 79 64V53C77 53 74 52 72 51Z"),
+}
+
 
 def muscles():
-    for name, (side, d) in MUSCLES.items():
+    for name, (side, d) in {**MUSCLES, **PARTS}.items():
         an = Anim(f"muscle_{name}", 160, 288, 48)
 
         def pair(text, *paint):
@@ -363,6 +424,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     moods()
     icons()
+    splits()
     muscles()
     files = sorted(os.listdir(OUT))
     print(len(files), "files,", sum(os.path.getsize(os.path.join(OUT, f)) for f in files) // 1024, "KB")

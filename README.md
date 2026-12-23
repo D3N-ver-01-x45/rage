@@ -4,22 +4,29 @@ A private, offline fitness tracker for Android, written in Kotlin with Jetpack C
 
 A Helm Soldier mascot lives on every page and reacts to what you log.
 
-<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/lifts.png" width="150" alt="Lifts"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/pr.png" width="150" alt="New PR"></p>
+<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/lifts.png" width="150" alt="Lifts"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/pr.png" width="150" alt="New PR"> <img src="docs/screenshots/coach.png" width="150" alt="Coach"> <img src="docs/screenshots/splits.png" width="150" alt="Splits"> <img src="docs/screenshots/muscles.png" width="150" alt="Muscles"></p>
 <sub>Screens show made-up sample data.</sub>
 
-- **Home**: your day streak, this week as seven flames, a GitHub-style training heatmap (last 20 weeks) and your medal wall
+- **Home**: your day streak, this week as seven flames, a training heatmap colored from light yellow to deep red by how the day compares with your own usual day, the coach, and your medal wall
 - **Train**: log sessions (type, minutes, intensity Easy → Beast) and see your minutes per week
-- **Lifts**: log sets, see estimated 1RM (Epley: `w × (1 + reps/30)`), NEW PR badges and a trend chart
+- **Library**: 14 training splits, 26 muscles with isolation and compound exercises, the intensity matrix and the studies behind it all
+- **Lifts**: log sets with optional RIR (reps in reserve), see estimated 1RM (Epley: `w × (1 + reps/30)`), NEW PR badges and a trend chart
 - **Food**: calorie log with a daily target from Mifflin-St Jeor × activity level ± goal
 - **Body**: body weight log with a trend chart, plus your profile
+
+## How the coach works
+
+`domain/Load.kt` scores a day as effort × minutes. Effort comes from the session's intensity or from each set's RIR. The color compares that score with your middle training day of the last 4 weeks.
+
+`domain/Coach.kt` turns the log into one piece of advice a day, with the numbers that set it off and the study behind it. It never forbids training, predicts injuries or diagnoses anything. The cutoffs are this app's own picks. The studies and their limits are in `domain/Science.kt` and inside the app. It is training advice, not medical advice.
 
 ## The Rage Lottie library
 
 Every moving picture in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
 
 - `mascot_*`: 11 moods of the Helm Soldier
-- `icon_*`: 15 icons that move once when you tap them
-- `muscle_*`: 13 target muscles on a front or back body (ready for the split library)
+- `icon_*`: 32 icons, 14 of them for training splits, that move once when you tap them
+- `muscle_*`: 26 muscles on a front or back body: 13 groups and 13 isolation targets
 
 They are drawn by a small Python script with no dependencies, so you can change a pose or add an icon in code:
 
@@ -73,7 +80,8 @@ app/src/main/java/com/d3nver/rage/
 ├── RageApp.kt             opens the encrypted database
 ├── data/                  Room tables (Entities.kt), queries (Daos.kt), database
 ├── domain/                Calc.kt (Epley, Mifflin-St Jeor, streaks, heatmap), Badges.kt,
-│                          Intensity.kt, MascotBrain.kt (what the mascot does and says)
+│                          Load.kt (day score and color), Coach.kt, Science.kt, Splits.kt,
+│                          Exercises.kt, Muscle.kt, Intensity.kt, MascotBrain.kt
 ├── security/              database key (DbKey.kt), fingerprint/PIN lock (AppLock.kt)
 └── ui/                    theme, shared components, the Lottie library, one file per screen
 ```

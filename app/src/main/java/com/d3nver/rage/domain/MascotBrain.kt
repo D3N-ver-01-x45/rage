@@ -13,8 +13,10 @@ object MascotBrain {
         else -> "Good evening, soldier."
     }
 
-    /** Home: strong when the chain is alive, flame burns low until you log today. */
-    fun home(streak: Int, trainedToday: Boolean): Act = when {
+    /** Home: strong when the chain is alive, flame burns low until you log today. Never pushes when the coach says rest. */
+    fun home(streak: Int, trainedToday: Boolean, restAdvised: Boolean = false): Act = when {
+        restAdvised && trainedToday -> Act(Mood.MEDAL, "Good work. Now recover.")
+        restAdvised -> Act(Mood.REST, "Go easy today.")
         streak == 0 -> Act(Mood.REST, "One set starts the chain.")
         !trainedToday -> Act(Mood.LOW, "Feed the flame. Log today.")
         streak >= 3 -> Act(Mood.FLEX, "Don't break the chain.")

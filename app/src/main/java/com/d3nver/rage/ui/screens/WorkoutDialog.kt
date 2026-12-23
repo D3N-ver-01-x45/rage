@@ -65,7 +65,7 @@ fun WorkoutDialog(onDismiss: () -> Unit, onSave: (Workout) -> Unit) {
         title = "Log workout",
         mood = MascotBrain.forWorkout(type),
         line = intensity.line,
-        color = RageColors.Heat[intensity.level],
+        color = RageColors.Effort[intensity.level - 1],
         day = day,
         onDay = { day = it },
         onDismiss = onDismiss,

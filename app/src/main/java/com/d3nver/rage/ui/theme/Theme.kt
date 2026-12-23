@@ -31,8 +31,14 @@ object RageColors {
     val Steel = Color(0xFFC4B5A6)   // shaded side of bone objects
     val White = Color(0xFFFFFFFF)   // borders
 
-    /** Heatmap ramp: rest -> beast. */
-    val Heat = listOf(Ember, MaroonDeep, Maroon, Blood, Rage)
+    /** Color of a day in the training log: rest, then light yellow to deep red (Load.Level). */
+    val Heat = listOf(Ember, Color(0xFFFFE08A), Color(0xFFFFB52E), Color(0xFFFF7A1A), Color(0xFFEB3B1E), Color(0xFFB80F1C))
+
+    /** Text or icon color that stays readable on Heat[level]. */
+    fun onHeat(level: Int): Color = if (level in 1..3) Void else Bone
+
+    /** Backdrop of the log form: the harder the session, the brighter the red. */
+    val Effort = listOf(MaroonDeep, Maroon, Blood, Rage)
 }
 
 val RubikDistressed = FontFamily(Font(R.font.rubik_distressed))

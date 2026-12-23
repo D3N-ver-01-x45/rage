@@ -26,6 +26,8 @@ data class Workout(
  * Barbell/dumbbell: Squat 120 kg x 5 (weightKg = load).
  * Bodyweight (pull-ups, push-ups, burpees...): bodyweight = true, weightKg = ADDED
  * weight (0 for plain bodyweight), and progress is measured in reps.
+ * rir = reps in reserve, the reps you could still have done: 0 is failure, 5 means
+ * "5 or more", null means not logged.
  */
 @Entity(tableName = "lift_sets", indices = [Index("lift"), Index("day")])
 data class LiftSet(
@@ -35,7 +37,18 @@ data class LiftSet(
     val weightKg: Double,
     val reps: Int,
     @ColumnInfo(defaultValue = "0") val bodyweight: Boolean = false,
+    val rir: Int? = null,
 )
+
+/** Single-row table (id is always 1): the training split you follow. No row means none. */
+@Entity(tableName = "split_plan")
+data class SplitPlan(
+    @PrimaryKey val id: Int = 1,
+    val splitId: String,      // Splits.Split.id
+)
+
+/** Not a table: protein logged on one day. complete = every entry that day had a protein number. */
+data class ProteinDay(val day: Long, val grams: Int, val complete: Boolean)
 
 @Entity(tableName = "food", indices = [Index("day")])
 data class FoodEntry(

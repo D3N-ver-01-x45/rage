@@ -39,6 +39,7 @@ import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import com.d3nver.rage.R
 import com.d3nver.rage.domain.MascotBrain.Mood
+import com.d3nver.rage.domain.Muscle
 
 /*
  * The Rage Lottie library: every animation the app can play, by name.
@@ -75,7 +76,24 @@ enum class RageIcon(@param:RawRes val raw: Int) {
     Swim(R.raw.icon_swim),
     Hiit(R.raw.icon_hiit),
     Mobility(R.raw.icon_mobility),
-    Other(R.raw.icon_other);
+    Other(R.raw.icon_other),
+    Book(R.raw.icon_book),
+    Moon(R.raw.icon_moon),
+    Flask(R.raw.icon_flask),
+    SplitFullBody(R.raw.icon_split_full_body),
+    SplitUpperLower(R.raw.icon_split_upper_lower),
+    SplitPpl(R.raw.icon_split_ppl),
+    SplitPplul(R.raw.icon_split_pplul),
+    SplitArnold(R.raw.icon_split_arnold),
+    SplitBatman(R.raw.icon_split_batman),
+    SplitBro(R.raw.icon_split_bro),
+    SplitArmy(R.raw.icon_split_army),
+    SplitSpartan(R.raw.icon_split_spartan),
+    SplitTorsoLimbs(R.raw.icon_split_torso_limbs),
+    SplitFrontBack(R.raw.icon_split_front_back),
+    SplitPushPull(R.raw.icon_split_push_pull),
+    Split421(R.raw.icon_split_421),
+    Split321(R.raw.icon_split_321);
 
     companion object {
         fun forWorkout(type: String): RageIcon = when (type) {
@@ -87,24 +105,55 @@ enum class RageIcon(@param:RawRes val raw: Int) {
             "Mobility" -> Mobility
             else -> Other
         }
+
+        fun forSplit(id: String): RageIcon = when (id) {
+            "full_body" -> SplitFullBody
+            "upper_lower" -> SplitUpperLower
+            "ppl" -> SplitPpl
+            "pplul" -> SplitPplul
+            "arnold" -> SplitArnold
+            "batman" -> SplitBatman
+            "bro" -> SplitBro
+            "army" -> SplitArmy
+            "spartan" -> SplitSpartan
+            "torso_limbs" -> SplitTorsoLimbs
+            "front_back" -> SplitFrontBack
+            "push_pull" -> SplitPushPull
+            "421" -> Split421
+            "321" -> Split321
+            else -> Train
+        }
     }
 }
 
-/** Target muscles, ready for the training split library. */
-enum class Muscle(val label: String, @param:RawRes val raw: Int) {
-    Chest("Chest", R.raw.muscle_chest),
-    Shoulders("Shoulders", R.raw.muscle_shoulders),
-    Biceps("Biceps", R.raw.muscle_biceps),
-    Triceps("Triceps", R.raw.muscle_triceps),
-    Forearms("Forearms", R.raw.muscle_forearms),
-    Abs("Abs", R.raw.muscle_abs),
-    Traps("Traps", R.raw.muscle_traps),
-    Lats("Lats", R.raw.muscle_lats),
-    LowerBack("Lower back", R.raw.muscle_lower_back),
-    Glutes("Glutes", R.raw.muscle_glutes),
-    Quads("Quads", R.raw.muscle_quads),
-    Hamstrings("Hamstrings", R.raw.muscle_hamstrings),
-    Calves("Calves", R.raw.muscle_calves),
+@RawRes
+fun Muscle.raw(): Int = when (this) {
+    Muscle.Chest -> R.raw.muscle_chest
+    Muscle.Shoulders -> R.raw.muscle_shoulders
+    Muscle.Biceps -> R.raw.muscle_biceps
+    Muscle.Triceps -> R.raw.muscle_triceps
+    Muscle.Forearms -> R.raw.muscle_forearms
+    Muscle.Abs -> R.raw.muscle_abs
+    Muscle.Traps -> R.raw.muscle_traps
+    Muscle.Lats -> R.raw.muscle_lats
+    Muscle.LowerBack -> R.raw.muscle_lower_back
+    Muscle.Glutes -> R.raw.muscle_glutes
+    Muscle.Quads -> R.raw.muscle_quads
+    Muscle.Hamstrings -> R.raw.muscle_hamstrings
+    Muscle.Calves -> R.raw.muscle_calves
+    Muscle.UpperChest -> R.raw.muscle_upper_chest
+    Muscle.LowerChest -> R.raw.muscle_lower_chest
+    Muscle.FrontDelts -> R.raw.muscle_front_delts
+    Muscle.SideDelts -> R.raw.muscle_side_delts
+    Muscle.RearDelts -> R.raw.muscle_rear_delts
+    Muscle.TricepsLong -> R.raw.muscle_triceps_long
+    Muscle.Obliques -> R.raw.muscle_obliques
+    Muscle.MidBack -> R.raw.muscle_mid_back
+    Muscle.Adductors -> R.raw.muscle_adductors
+    Muscle.SideGlutes -> R.raw.muscle_side_glutes
+    Muscle.Shins -> R.raw.muscle_shins
+    Muscle.Soleus -> R.raw.muscle_soleus
+    Muscle.Neck -> R.raw.muscle_neck
 }
 
 /** False when "Remove animations" is on in the phone's settings: everything then holds still. */
@@ -155,7 +204,7 @@ fun Mascot(mood: Mood, height: Dp, modifier: Modifier = Modifier) {
 @Composable
 fun MuscleMap(muscle: Muscle, height: Dp, modifier: Modifier = Modifier) {
     LoopingLottie(
-        muscle.raw,
+        muscle.raw(),
         modifier.height(height).aspectRatio(160f / 288f).semantics { contentDescription = muscle.label },
     )
 }

@@ -11,10 +11,14 @@ import com.d3nver.rage.data.FoodEntry
 import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.data.Profile
 import com.d3nver.rage.data.RageDatabase
+import com.d3nver.rage.data.SplitPlan
 import com.d3nver.rage.data.Workout
 import com.d3nver.rage.domain.Badges
 import com.d3nver.rage.domain.Calc
+import com.d3nver.rage.domain.Coach
+import com.d3nver.rage.domain.Splits
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -60,6 +66,18 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         )
     }.state(null)
 
+    /** The split you follow, or null. */
+    val split = db.splitPlan().followed().map { Splits.find(it) }.state(null)
+
+    /** What the coach has to say today, most important first. null until the database has answered. */
+    val advice: StateFlow<List<Coach.Advice>?> = combine(
+        db.workouts().all(), db.lifts().all(), db.bodyWeight().all(), db.food().proteinDays(), db.splitPlan().followed(),
+    ) { w, l, bw, protein, splitId ->
+        Coach.advise(
+            Coach.Log(LocalDate.now().toEpochDay(), w, l, protein, bw.lastOrNull()?.kg, Splits.find(splitId)),
+        )
+    }.flowOn(Dispatchers.Default).state(null)
+
     val foodDays = db.food().loggedDays().state(0)
 
     /** null until the database has answered, so a fresh start never looks like "everything just unlocked". */
@@ -88,6 +106,10 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
 
     fun addWeight(w: BodyWeight) = viewModelScope.launch { db.bodyWeight().insert(w) }
     fun deleteWeight(w: BodyWeight) = viewModelScope.launch { db.bodyWeight().delete(w) }
+
+    fun followSplit(id: String?) = viewModelScope.launch {
+        if (id == null) db.splitPlan().clear() else db.splitPlan().save(SplitPlan(splitId = id))
+    }
 
     fun saveProfile(p: Profile) = viewModelScope.launch { db.profile().save(p) }
 

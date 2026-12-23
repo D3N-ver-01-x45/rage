@@ -1,6 +1,7 @@
 package com.d3nver.rage.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,7 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -42,12 +46,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.domain.Calc
+import com.d3nver.rage.domain.Exercises
 import com.d3nver.rage.ui.MainViewModel
 import com.d3nver.rage.domain.MascotBrain.Mood
 import com.d3nver.rage.ui.components.Backdrop
@@ -62,6 +70,7 @@ import com.d3nver.rage.ui.components.Stat
 import com.d3nver.rage.ui.components.StatStrip
 import com.d3nver.rage.ui.components.cheering
 import com.d3nver.rage.ui.lottie.Mascot
+import com.d3nver.rage.ui.lottie.MuscleMap
 import com.d3nver.rage.ui.components.EmptyNote
 import com.d3nver.rage.ui.components.GoldBadge
 import com.d3nver.rage.ui.components.LocalUndo
@@ -92,6 +101,7 @@ fun PrScreen(
     vm: MainViewModel,
     onNewPr: (Celebration) -> Unit,
     openLog: Boolean = false,
+    openLift: String? = null,
     onLogOpened: () -> Unit = {},
 ) {
     val lifts by vm.lifts.collectAsStateWithLifecycle()
@@ -103,13 +113,16 @@ fun PrScreen(
     var logged by remember { mutableIntStateOf(0) }
     val undo = LocalUndo.current
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(openLog) { if (openLog) { showLog = true; onLogOpened() } }
+    LaunchedEffect(openLog) { if (openLog) { openLift?.let { selected = it }; showLog = true; onLogOpened() } }
 
     val bodyweightKeys = remember(lifts) {
-        (BodyweightMoves.map(Calc::liftKey) + lifts.filter { it.bodyweight }.map { Calc.liftKey(it.lift) }).toSet()
+        (BodyweightMoves.map(Calc::liftKey) + lifts.filter { it.bodyweight }.map { Calc.liftKey(it.lift) } +
+            // library moves you haven't logged with weight yet
+            Exercises.all.filter { it.bodyweight }.map { Calc.liftKey(it.name) }
+                .filter { k -> lifts.none { Calc.liftKey(it.lift) == k && !it.bodyweight } }).toSet()
     }
-    val options = remember(lifts) {
-        (DefaultLifts + BodyweightMoves + lifts.map { it.lift.trim() }).distinctBy(Calc::liftKey)
+    val options = remember(lifts, selected) {
+        (DefaultLifts + BodyweightMoves + lifts.map { it.lift.trim() } + selected).distinctBy(Calc::liftKey)
     }
     val isBw = Calc.liftKey(selected) in bodyweightKeys
     val unit = when {
@@ -316,8 +329,8 @@ private fun CommitRow(s: LiftSet, trend: Calc.SetTrend?, isLastOfDay: Boolean, o
         Column(Modifier.weight(1f)) {
             Text(s.lift, style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1)
             Text(
-                s.describe() + if (!s.bodyweight) ", est. 1RM ${Calc.e1rm(s).fmt()}" else "",
-                style = RageType.BodyS, color = RageColors.Ash, maxLines = 1,
+                s.describe() + (s.rir?.let { ", ${rirText(it)}" } ?: "") + if (!s.bodyweight) ", est. 1RM ${Calc.e1rm(s).fmt()}" else "",
+                style = RageType.BodyS, color = RageColors.Ash, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         val unit = if (s.bodyweight) "reps" else "kg"
@@ -345,6 +358,7 @@ private fun LogSetDialog(
     var customBw by remember { mutableStateOf(false) }
     var weight by remember { mutableStateOf("") }
     var reps by remember { mutableStateOf("") }
+    var rir by remember { mutableStateOf<Int?>(null) }
     var day by remember { mutableStateOf(LocalDate.now()) }
     val name = custom.trim().ifEmpty { lift }
     val bodyweight = if (custom.isNotBlank()) customBw || Calc.liftKey(name) in bodyweightKeys else Calc.liftKey(name) in bodyweightKeys
@@ -357,7 +371,12 @@ private fun LogSetDialog(
         title = "Log a set",
         mood = Mood.LIFT,
         line = when {
-            valid && !bodyweight && w != null -> "That is ${Calc.epley(w, r).oneDecimal()} kg est. 1RM."
+            valid && !bodyweight && w != null -> {
+                val set = LiftSet(day = 0, lift = name, weightKg = w, reps = r, rir = rir)
+                val could = Calc.potential(set)
+                "That is ${Calc.e1rm(set).oneDecimal()} kg est. 1RM." +
+                    if (could > Calc.e1rm(set)) " With $rir left, about ${could.oneDecimal()}." else ""
+            }
             bodyweight -> "Tracked by reps. Beat your best set for a PR."
             else -> "Chalk up. What did you lift?"
         },
@@ -374,6 +393,7 @@ private fun LogSetDialog(
                     weightKg = w ?: 0.0,
                     reps = r ?: 1,
                     bodyweight = bodyweight,
+                    rir = rir,
                 )
             )
             onDismiss()
@@ -383,9 +403,15 @@ private fun LogSetDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { o -> RageChip(o, custom.isBlank() && o == lift) { lift = o; custom = "" } }
         }
-        RageTextField(custom, { custom = it }, "Other exercise (optional)")
+        RageTextField(custom, { custom = it }, "Search or type another exercise")
+        val found = Exercises.suggest(custom).filter { Calc.liftKey(it.name) != Calc.liftKey(custom) }
+        if (found.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                found.forEach { e -> RageChip(e.name, false) { custom = e.name; customBw = e.bodyweight } }
+            }
+        }
         AnimatedVisibility(
-            visible = custom.isNotBlank(),
+            visible = custom.isNotBlank() && Exercises.find(custom) == null,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -411,6 +437,63 @@ private fun LogSetDialog(
                 if (bodyweight) "Added kg (optional)" else "Weight",
                 Modifier.weight(1f), numeric = true, suffix = "kg",
             )
+        }
+        RirPicker(rir) { rir = it }
+        Exercises.find(name)?.let { TargetRow(it) }
+    }
+}
+
+/** How a set's RIR reads in a row. 5 is stored for "5 or more". */
+private fun rirText(rir: Int): String = if (rir >= 5) "5+ RIR" else "$rir RIR"
+
+/** Reps in reserve. Optional: tap the lit one again to clear it. */
+@Composable
+private fun RirPicker(rir: Int?, onPick: (Int?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("RIR, reps left in the tank (optional)", style = RageType.Label, color = RageColors.Bone)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (n in 0..5) {
+                // the fewer reps left, the hotter the color
+                val on = n == rir
+                val heat = 5 - n.coerceAtMost(4)
+                val bg by animateColorAsState(if (on) RageColors.Heat[heat] else RageColors.Ember, label = "rirBg")
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bg)
+                        .selectable(on, role = Role.RadioButton) { onPick(if (on) null else n) }
+                        .semantics { contentDescription = if (n == 5) "5 or more reps left" else "$n reps left" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (n == 5) "5+" else "$n", style = RageType.NumberM, color = if (on) RageColors.onHeat(heat) else RageColors.Bone)
+                }
+            }
+        }
+        Text(
+            when (rir) {
+                null -> "How many more reps could you have done? 0 means failure."
+                0 -> "Failure. Nothing left."
+                1, 2, 3 -> "Good range for building muscle."
+                4 -> "Comfortable. Fine for practice and volume."
+                else -> "Warm-up territory."
+            },
+            style = RageType.BodyS, color = RageColors.Ash,
+        )
+    }
+}
+
+@Composable
+private fun TargetRow(e: Exercises.Exercise) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        MuscleMap(e.primary, 132.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (e.isolation) "Isolation" else "Compound", style = RageType.BodyS, color = RageColors.Ash)
+            Text(e.primary.label, style = RageType.H1, color = RageColors.Bone)
+            if (e.secondary.isNotEmpty()) {
+                Text("Also works " + e.secondary.joinToString(", ") { it.label.lowercase() } + ".", style = RageType.BodyM, color = RageColors.Ash)
+            }
         }
     }
 }

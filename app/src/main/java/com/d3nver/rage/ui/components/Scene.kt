@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.d3nver.rage.R
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
@@ -74,7 +75,8 @@ fun SceneTitle(title: String, subtitle: String, modifier: Modifier = Modifier, o
             }
         }
         Column {
-            Text(title, style = RageType.DisplayL, color = RageColors.Bone, maxLines = 1)
+            // long names shrink to stay on one line
+            Text(title, style = RageType.DisplayL.copy(fontSize = (40f * minOf(1f, 11f / title.length)).sp), color = RageColors.Bone, maxLines = 1)
             Text(subtitle, style = RageType.SceneLine, color = RageColors.Bone, maxLines = 1)
         }
     }

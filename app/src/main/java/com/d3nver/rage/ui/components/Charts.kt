@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,8 @@ import androidx.compose.ui.unit.sp
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
+import kotlin.math.cos
+import kotlin.math.sin
 import java.time.LocalDate
 
 /**
@@ -105,11 +108,11 @@ fun Heatmap(
                     val topLeft = Offset(col * (c + g) + shift, row * (c + g) + shift)
                     val color = when {
                         d.future -> RageColors.Coal
-                        d.pr -> RageColors.Gold
                         else -> RageColors.Heat[d.level]
                     }
                     drawRoundRect(color.copy(alpha = local), topLeft, Size(sz, sz), r)
                     if (d.future) drawRoundRect(RageColors.Scar.copy(alpha = local), topLeft, Size(sz, sz), r, style = Stroke(1.dp.toPx()))
+                    if (d.pr && local > 0.9f) prStar(topLeft + Offset(sz / 2, sz / 2), sz)
                     val index = col * 7 + row
                     if (index == todayIndex && selectedDay == null) {
                         drawRoundRect(RageColors.Bone.copy(alpha = pulse * local), topLeft, Size(sz, sz), r, style = Stroke(1.5.dp.toPx()))
@@ -126,12 +129,27 @@ fun Heatmap(
 @Composable
 fun HeatLegend() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Less", style = RageType.Caption, color = RageColors.Ash)
-        RageColors.Heat.forEach { Swatch(it) }
-        Text("More", style = RageType.Caption, color = RageColors.Ash)
-        Swatch(RageColors.Gold)
+        Text("Light", style = RageType.Caption, color = RageColors.Ash)
+        RageColors.Heat.drop(1).forEach { Swatch(it) }
+        Text("All out", style = RageType.Caption, color = RageColors.Ash)
+        Canvas(Modifier.padding(start = 10.dp).size(14.dp)) { prStar(center, size.width) }
         Text("PR day", style = RageType.Caption, color = RageColors.Ash)
     }
+}
+
+/** The PR mark: a gold star on a dark dot, so it shows on every day color. */
+private fun DrawScope.prStar(at: Offset, cell: Float) {
+    drawCircle(RageColors.Void, cell * 0.42f, at)
+    val star = Path()
+    repeat(10) { i ->
+        val r = cell * if (i % 2 == 0) 0.36f else 0.16f
+        val a = Math.PI / 5 * i - Math.PI / 2
+        val x = at.x + r * cos(a).toFloat()
+        val y = at.y + r * sin(a).toFloat()
+        if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+    }
+    star.close()
+    drawPath(star, RageColors.Gold)
 }
 
 @Composable

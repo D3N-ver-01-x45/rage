@@ -49,12 +49,15 @@ import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.data.Workout
 import com.d3nver.rage.domain.Badges
 import com.d3nver.rage.domain.Calc
+import com.d3nver.rage.domain.Coach
 import com.d3nver.rage.domain.Intensity
+import com.d3nver.rage.domain.Load
 import com.d3nver.rage.domain.MascotBrain
 import com.d3nver.rage.domain.MascotBrain.Mood
 import com.d3nver.rage.ui.MainViewModel
 import com.d3nver.rage.ui.components.Backdrop
 import com.d3nver.rage.ui.components.BadgeTile
+import com.d3nver.rage.ui.components.CoachStrip
 import com.d3nver.rage.ui.components.HeatLegend
 import com.d3nver.rage.ui.components.Heatmap
 import com.d3nver.rage.ui.components.LocalTour
@@ -93,6 +96,7 @@ fun HomeScreen(
     onLogSet: () -> Unit,
     onOpenBody: () -> Unit,
     onOpenBadges: () -> Unit,
+    onCoach: (Coach.Advice) -> Unit,
 ) {
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val lifts by vm.lifts.collectAsStateWithLifecycle()
@@ -106,16 +110,18 @@ fun HomeScreen(
     val todayEpoch = today.toEpochDay()
 
     // git-style: any set or session you log marks its day, no separate check-in
-    val intensityByDay = remember(workouts, lifts) { Calc.activityLevels(workouts, lifts) }
+    val loads = remember(workouts, lifts) { Load.byDay(workouts, lifts) }
+    val advice by vm.advice.collectAsStateWithLifecycle()
+    val coach = advice?.firstOrNull()
     val prIds = remember(lifts) { Calc.prSetIds(lifts) }
     val prSets = remember(lifts, prIds) { lifts.filter { it.id in prIds } }
     val prDays = remember(prSets) { prSets.map { it.day }.toSet() }
-    val heat = remember(intensityByDay, prDays) { Calc.heatmap(today, 20, intensityByDay, prDays) }
-    val streak = Calc.currentStreak(intensityByDay.keys, todayEpoch)
-    val best = Calc.bestStreak(intensityByDay.keys)
+    val heat = remember(loads, prDays) { Calc.heatmap(today, 20, loads.mapValues { it.value.level.level }, prDays) }
+    val streak = Calc.currentStreak(loads.keys, todayEpoch)
+    val best = Calc.bestStreak(loads.keys)
 
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
-    val sessionsThisWeek = intensityByDay.keys.count { it in monday..todayEpoch }
+    val sessionsThisWeek = loads.keys.count { it in monday..todayEpoch }
     val monthStart = today.withDayOfMonth(1).toEpochDay()
     val prsThisMonth = prSets.count { it.day >= monthStart }
     val month = today.month.getDisplayName(TextStyle.SHORT, Locale.US)
@@ -134,10 +140,11 @@ fun HomeScreen(
     val gutter = Modifier.padding(horizontal = 16.dp)
 
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { StreakScene(streak, trainedToday = todayEpoch in intensityByDay, cheer = cheering(logged), today = today) }
+        item { StreakScene(streak, trainedToday = todayEpoch in loads, restAdvised = coach != null && coach.orders != Coach.Orders.GO, cheer = cheering(logged), today = today) }
         item { RageButton("LOG A SET", onLogSet, gutter.padding(top = 4.dp)) }
+        item { if (coach != null) CoachStrip(coach, { onCoach(coach) }, Modifier.padding(top = 8.dp)) }
         item {
-            Column(gutter.padding(top = 18.dp).staggerIn(0)) {
+            Column(gutter.padding(top = 10.dp).staggerIn(0)) {
                 Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                     Text("This week", style = RageType.Label, color = RageColors.Bone, modifier = Modifier.weight(1f))
                     val goal = profile?.weeklySessions ?: 4
@@ -149,7 +156,7 @@ fun HomeScreen(
                 Row {
                     listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { i, label ->
                         val day = monday + i
-                        Torch(label, lit = day in intensityByDay, isToday = day == todayEpoch, modifier = Modifier.weight(1f))
+                        Torch(label, lit = day in loads, isToday = day == todayEpoch, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -170,11 +177,11 @@ fun HomeScreen(
                         sessions = workouts.filter { it.day == d },
                         sets = lifts.filter { it.day == d },
                         prIds = prIds,
-                        level = intensityByDay[d] ?: 0,
+                        load = loads[d],
                     )
                 }
                 if (selectedDay == null) {
-                    Text("Tap a day to see what you did.", style = RageType.BodyS, color = RageColors.Ash)
+                    Text("Colors compare each day with your own usual. Tap a day to see it.", style = RageType.BodyS, color = RageColors.Ash)
                 }
             }
         }
@@ -220,15 +227,15 @@ fun HomeScreen(
 }
 
 /** Position of the heatmap in the list on this page. */
-private const val HEATMAP = 3
+private const val HEATMAP = 4
 
 /** The streak as a giant number with the mascot next to it. Tap the mascot for a word. */
 @Composable
-private fun StreakScene(streak: Int, trainedToday: Boolean, cheer: Boolean, today: LocalDate) {
+private fun StreakScene(streak: Int, trainedToday: Boolean, restAdvised: Boolean, cheer: Boolean, today: LocalDate) {
     val hour = remember { LocalTime.now().hour }
     var taps by remember { mutableIntStateOf(0) }
     val tapped = cheering(taps)
-    val act = MascotBrain.home(streak, trainedToday)
+    val act = MascotBrain.home(streak, trainedToday, restAdvised)
     val line = when {
         cheer -> "Session logged. Good work."
         tapped -> MascotBrain.tapLine(taps)
@@ -323,13 +330,13 @@ private fun MedalWall(badges: List<Badges.Badge>, onOpen: () -> Unit) {
 
 /** The day you tapped on the map: a swatch of its color and everything you logged. */
 @Composable
-private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, prIds: Set<Long>, level: Int) {
+private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, prIds: Set<Long>, load: Load.DayLoad?) {
     val count = sets.size + sessions.size
     val hasPr = sets.any { it.id in prIds }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier.padding(top = 3.dp).size(28.dp).clip(RoundedCornerShape(8.dp))
-                .background(if (hasPr) RageColors.Gold else RageColors.Heat[level.coerceIn(0, 4)])
+                .background(RageColors.Heat[load?.level?.level ?: 0])
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -340,6 +347,13 @@ private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, p
                 } + if (hasPr) ", new PR" else "",
                 style = RageType.Label, color = RageColors.Bone,
             )
+            if (load != null) {
+                Text(
+                    "${load.level.label}: about ${load.minutes} min at effort ${load.effort.oneDecimal()} of 10, " +
+                        if (load.learning) "still learning your usual day" else "${load.ratio.oneDecimal()}x your usual day",
+                    style = RageType.BodyS, color = RageColors.Bone,
+                )
+            }
             if (count == 0) Text("Nothing logged. Rest counts too.", style = RageType.BodyS, color = RageColors.Ash)
             sessions.forEach { w ->
                 Text("${w.type}, ${w.minutes} min, ${Intensity.of(w.intensity).label}", style = RageType.BodyS, color = RageColors.Ash)
