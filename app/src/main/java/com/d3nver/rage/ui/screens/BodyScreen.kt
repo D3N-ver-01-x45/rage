@@ -9,13 +9,14 @@ import com.d3nver.rage.ui.components.countUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,23 +27,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.d3nver.rage.R
 import com.d3nver.rage.data.BodyWeight
 import com.d3nver.rage.data.Profile
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.ui.MainViewModel
-import com.d3nver.rage.ui.components.BrushHeader
+import com.d3nver.rage.domain.MascotBrain.Mood
+import com.d3nver.rage.ui.components.Backdrop
 import com.d3nver.rage.ui.components.ConfirmDeleteDialog
-import com.d3nver.rage.ui.components.DataRow
-import com.d3nver.rage.ui.components.DayStepper
+import com.d3nver.rage.ui.components.LogRow
+import com.d3nver.rage.ui.components.LogSheet
+import com.d3nver.rage.ui.components.Scene
+import com.d3nver.rage.ui.components.SceneTitle
+import com.d3nver.rage.ui.lottie.Mascot
 import com.d3nver.rage.ui.components.EmptyNote
 import com.d3nver.rage.ui.components.RageButton
-import com.d3nver.rage.ui.components.RageCard
 import com.d3nver.rage.ui.components.RageChip
-import com.d3nver.rage.ui.components.RageDialog
 import com.d3nver.rage.ui.components.RageTextField
 import com.d3nver.rage.ui.components.SectionTitle
 import com.d3nver.rage.ui.components.ShortDate
@@ -58,7 +60,6 @@ import java.time.LocalDate
 @Composable
 fun BodyScreen(
     vm: MainViewModel,
-    onLock: () -> Unit,
     onBack: () -> Unit,
     onReplayTour: () -> Unit = {},
     openLog: Boolean = false,
@@ -102,39 +103,45 @@ fun BodyScreen(
     val latest = weights.lastOrNull()
     val monthAgo = points.lastOrNull { it.first <= LocalDate.now().toEpochDay() - 30 }?.second
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val gutter = Modifier.padding(horizontal = 16.dp)
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            BrushHeader("BODY", "WEIGHT  ·  PROFILE", onLock, seed = 41, leading = {
-                IconButton(onClick = onBack) {
-                    Icon(painterResource(R.drawable.ic_chevron_left), "Back", tint = RageColors.Bone)
-                }
-            })
-        }
-        item {
-            RageCard(Modifier.staggerIn(0)) {
-                Text("BODY WEIGHT", style = RageType.LabelCaps, color = RageColors.Ash)
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(latest?.let { countUp(it.kg).oneDecimal() } ?: "—", style = RageType.NumberXL, color = RageColors.Bone)
-                    Text("kg", style = RageType.BodyM, color = RageColors.Ash)
-                    if (latest != null && monthAgo != null) {
-                        val diff = latest.kg - monthAgo
+            Scene(Backdrop.Quarters, 268.dp) {
+                SceneTitle("BODY", "Weight and profile", onBack = onBack)
+                Mascot(if (latest == null) Mood.POINT else Mood.IDLE, 236.dp, Modifier.align(Alignment.BottomEnd).offset(y = (-4).dp))
+                Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 58.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            "${if (diff >= 0) "▲" else "▼"} ${kotlin.math.abs(diff).oneDecimal()} kg / 30 d",
-                            style = RageType.BodyS, color = RageColors.Ash,
+                            latest?.let { countUp(it.kg).oneDecimal() } ?: "0",
+                            style = RageType.Streak.copy(fontSize = 64.sp, lineHeight = 72.sp), color = RageColors.Bone,
                         )
+                        Text(" kg", style = RageType.SceneH, color = RageColors.Bone, modifier = Modifier.padding(bottom = 8.dp))
                     }
+                    Text(
+                        when {
+                            latest == null -> "No weigh-in yet"
+                            monthAgo == null -> "Latest weigh-in"
+                            else -> {
+                                val diff = latest.kg - monthAgo
+                                "${if (diff >= 0) "▲" else "▼"} ${kotlin.math.abs(diff).oneDecimal()} kg in 30 days"
+                            }
+                        },
+                        style = RageType.Label, color = RageColors.Bone,
+                    )
                 }
+            }
+        }
+        item { RageButton("LOG WEIGHT", { showLog = true }, gutter.padding(top = 4.dp)) }
+        item {
+            Column(gutter.padding(top = 24.dp).staggerIn(0), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle("Body weight")
                 TrendChart(points)
             }
         }
-        item { RageButton("LOG WEIGHT", { showLog = true }, Modifier.staggerIn(1)) }
         item {
-            RageCard(Modifier.staggerIn(2)) {
-                SectionTitle("Profile", trailing = target?.let { "${it.grouped()} KCAL / DAY" })
+            Column(gutter.padding(top = 28.dp).staggerIn(1), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle("Profile", trailing = target?.let { "${it.grouped()} kcal a day" })
                 Text("Used only on this phone to work out your calorie target.", style = RageType.BodyS, color = RageColors.Ash)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Calc.Sex.entries.forEach { s -> RageChip(s.label, s == sex) { sex = s; saved = false } }
@@ -143,11 +150,11 @@ fun BodyScreen(
                     RageTextField(age, { age = it; saved = false }, "Age", Modifier.weight(1f), numeric = true)
                     RageTextField(height, { height = it; saved = false }, "Height", Modifier.weight(1f), numeric = true, suffix = "cm")
                 }
-                Text("ACTIVITY", style = RageType.LabelCaps, color = RageColors.Ash)
+                Text("Activity", style = RageType.Label, color = RageColors.Bone)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Calc.ActivityLevel.entries.forEach { a -> RageChip(a.label, a == activity) { activity = a; saved = false } }
                 }
-                Text("GOAL", style = RageType.LabelCaps, color = RageColors.Ash)
+                Text("Goal", style = RageType.Label, color = RageColors.Bone)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Calc.Goal.entries.forEach { g -> RageChip(g.label, g == goal) { goal = g; saved = false } }
                 }
@@ -168,19 +175,13 @@ fun BodyScreen(
                 Text("Replay the quick tour", color = RageColors.Ash)
             }
         }
-        item { SectionTitle("Weigh-ins") }
+        item { SectionTitle("Weigh-ins", gutter.padding(top = 8.dp, bottom = 4.dp)) }
         if (weights.isEmpty()) item { EmptyNote("No weigh-ins yet.") }
         items(weights.asReversed(), key = { it.id }) { w ->
             SwipeToDelete(
                 onDelete = { vm.deleteWeight(w); undo("Weigh-in deleted") { vm.addWeight(w) } },
                 modifier = Modifier.animateItem(),
-            ) { DataRow(
-                title = LocalDate.ofEpochDay(w.day).format(ShortDate),
-                subtitle = "Weigh-in",
-                value = w.kg.oneDecimal(),
-                unit = "KG",
-                onClick = { toDelete = w },
-            ) }
+            ) { LogRow(LocalDate.ofEpochDay(w.day).format(ShortDate), null, w.kg.oneDecimal(), "kg") { toDelete = w } }
         }
     }
 
@@ -188,14 +189,16 @@ fun BodyScreen(
         var kg by remember { mutableStateOf(latest?.kg?.oneDecimal() ?: "") }
         var day by remember { mutableStateOf(LocalDate.now()) }
         val v = kg.toNumberOrNull()
-        RageDialog(
+        LogSheet(
             title = "Log weight",
+            mood = Mood.IDLE,
+            line = "Just a number. Log it and move on.",
+            day = day,
+            onDay = { day = it },
             onDismiss = { showLog = false },
-            confirmText = "SAVE",
-            confirmEnabled = v != null && v in 25.0..350.0,
-            onConfirm = { vm.addWeight(BodyWeight(day = day.toEpochDay(), kg = v!!)); showLog = false },
+            canSave = v != null && v in 25.0..350.0,
+            onSave = { vm.addWeight(BodyWeight(day = day.toEpochDay(), kg = v!!)); showLog = false },
         ) {
-            DayStepper(day, { day = it })
             RageTextField(kg, { kg = it }, "Weight", numeric = true, suffix = "kg")
         }
     }

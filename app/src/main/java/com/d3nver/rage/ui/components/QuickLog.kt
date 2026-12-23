@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,17 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.d3nver.rage.R
+import com.d3nver.rage.ui.lottie.LottieIcon
+import com.d3nver.rage.ui.lottie.RageIcon
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
-enum class QuickAction(val label: String, val hint: String, val icon: Int) {
-    Weight("Weight", "Step on the scale", R.drawable.ic_scale),
-    Food("Food", "What did you eat?", R.drawable.ic_food),
-    Lift("Log a set", "Weights or bodyweight", R.drawable.ic_prs),
-    Workout("Session", "Run, class, sport", R.drawable.ic_train),
+enum class QuickAction(val label: String, val hint: String, val icon: RageIcon) {
+    Weight("Weight", "Step on the scale", RageIcon.Scale),
+    Food("Food", "What did you eat?", RageIcon.Food),
+    Lift("Log a set", "Weights or bodyweight", RageIcon.Lifts),
+    Workout("Session", "Run, class, sport", RageIcon.Run),
 }
 
 /**
@@ -63,7 +62,7 @@ fun QuickLogMenu(open: Boolean, onPick: (QuickAction) -> Unit, onDismiss: () -> 
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 104.dp),
+                .padding(bottom = BottomBarHeight + 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -88,13 +87,13 @@ fun QuickLogMenu(open: Boolean, onPick: (QuickAction) -> Unit, onDismiss: () -> 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(RageColors.Blood),
+                        Modifier.size(44.dp).clip(CircleShape).background(RageColors.Blood),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(painterResource(action.icon), null, tint = RageColors.Bone, modifier = Modifier.size(22.dp)) }
+                    ) { LottieIcon(action.icon, null, RageColors.Bone, plays = if (open) 1 else 0) }
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(action.label.uppercase(), style = RageType.Button.copy(fontSize = RageType.Chip.fontSize * 1.2f), color = RageColors.Bone)
-                        Text(action.hint, style = RageType.Caption, color = RageColors.Ash)
+                        Text(action.hint, style = RageType.BodyS, color = RageColors.Ash)
                     }
                 }
             }

@@ -1,6 +1,7 @@
 package com.d3nver.rage.domain
 
 import com.d3nver.rage.data.LiftSet
+import com.d3nver.rage.data.Workout
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -91,5 +92,22 @@ class ContributionTest {
         org.junit.Assert.assertEquals(3, levels[10])
         org.junit.Assert.assertEquals(1, levels[11])
         org.junit.Assert.assertEquals(2, Calc.currentStreak(levels.keys, 11))
+    }
+
+    @Test fun weeklyMinutes_groupsMondayToSunday() {
+        val today = LocalDate.of(2026, 12, 23) // a Wednesday
+        fun w(date: LocalDate, minutes: Int) = Workout(day = date.toEpochDay(), type = "Run", minutes = minutes, intensity = 2)
+        val weeks = Calc.weeklyMinutes(
+            listOf(
+                w(today, 30),
+                w(LocalDate.of(2026, 12, 21), 20), // this Monday
+                w(LocalDate.of(2026, 12, 20), 45), // last Sunday
+                w(LocalDate.of(2026, 10, 1), 99),  // too old
+            ),
+            today, 6,
+        )
+        assertEquals(6, weeks.size)
+        assertEquals(listOf(0, 0, 0, 0, 45, 50), weeks.map { it.minutes })
+        assertEquals(LocalDate.of(2026, 12, 21).toEpochDay(), weeks.last().monday)
     }
 }

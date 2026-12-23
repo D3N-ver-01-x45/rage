@@ -56,6 +56,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import com.d3nver.rage.domain.MascotBrain.Mood
+import com.d3nver.rage.ui.lottie.Mascot
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
@@ -63,13 +65,15 @@ import com.d3nver.rage.ui.theme.RageType
 data class TourStep(val target: String?, val title: String, val body: String)
 
 val RageTourSteps = listOf(
-    TourStep(null, "Rise up, soldier.", "I'm your Flame Helm. Quick tour: 5 stops, about 20 seconds. Skip whenever you want."),
+    TourStep(null, "Rise up, soldier.", "I'm your Helm Soldier. Quick tour: 5 stops, about 20 seconds. Skip whenever you want."),
     TourStep("hero", "Your streak", "Train any day and the chain grows. Miss two days and it resets. Don't let it."),
     TourStep("heatmap", "Your war map", "Like GitHub: every set you log is a commit and fills in its day by itself. More sets = darker red, gold = PR day. Tap a square to see that day."),
     TourStep("fab", "Log anything", "Tap + to log a set, a run or class, food or your weight. No check-in needed. Swipe any row left to delete it."),
     TourStep("nav", "Your pages", "Train, Lifts and Food each have their own page with charts that grow as you log."),
     TourStep(null, "Locked down", "Rage locks itself the moment you leave the app. Your fingerprint or PIN opens it again. Nothing ever leaves this phone."),
 )
+
+private val tourMoods = listOf(Mood.FLEX, Mood.IDLE, Mood.LIFT, Mood.POINT, Mood.RUN, Mood.GUARD)
 
 /** Where each tour target sits on screen, filled in by Modifier.tourTarget. */
 class TourState {
@@ -163,7 +167,7 @@ fun TourOverlay(tour: TourState, steps: List<TourStep>, onFinish: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RageCoach(56.dp, mood = if (i == 0) 1f else 0.4f)
+                        Mascot(tourMoods[i % tourMoods.size], 92.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(s.title, style = RageType.H1.copy(fontSize = RageType.H1.fontSize * 1.1f), color = RageColors.Bone)
                     }

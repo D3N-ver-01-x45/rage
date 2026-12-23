@@ -28,6 +28,7 @@ object RageColors {
     val Amber = Color(0xFFFF8A00)
     val Bone = Color(0xFFF2ECE4)    // main text
     val Ash = Color(0xFFA89A9B)     // secondary text
+    val Steel = Color(0xFFC4B5A6)   // shaded side of bone objects
     val White = Color(0xFFFFFFFF)   // borders
 
     /** Heatmap ramp: rest -> beast. */
@@ -56,7 +57,7 @@ object RageType {
     val DisplayL = TextStyle(fontFamily = RubikDistressed, fontSize = 40.sp)
     val H1 = TextStyle(
         fontFamily = BarlowCondensed, fontWeight = FontWeight.ExtraBold,
-        fontStyle = FontStyle.Italic, fontSize = 22.sp,
+        fontStyle = FontStyle.Italic, fontSize = 24.sp,
     )
     val Button = H1.copy(fontSize = 20.sp, letterSpacing = 1.2.sp)
     val Subtitle = TextStyle(
@@ -70,6 +71,13 @@ object RageType {
     val Chip = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     val BodyM = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Normal, fontSize = 15.sp)
     val BodyS = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+    val Label = Chip.copy(fontSize = 15.sp)
+    val Bubble = Label.copy(lineHeight = 19.sp)
+    val SceneLine = TextStyle(
+        fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold,
+        fontSize = 15.sp, letterSpacing = 0.8.sp,
+    )
+    val SceneH = H1.copy(fontSize = 30.sp)
     val Caption = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = 11.sp)
     val NumberXL = TextStyle(
         fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold,

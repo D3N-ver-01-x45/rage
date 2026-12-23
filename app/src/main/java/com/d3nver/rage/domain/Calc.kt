@@ -169,6 +169,17 @@ object Calc {
         }
     }
 
+    data class WeekMinutes(val monday: Long, val minutes: Int)
+
+    /** Session minutes per week (Monday to Sunday), oldest first. The last one is this week. */
+    fun weeklyMinutes(workouts: List<Workout>, today: LocalDate, weeks: Int): List<WeekMinutes> {
+        val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
+        return List(weeks) { i ->
+            val monday = thisMonday - 7L * (weeks - 1 - i)
+            WeekMinutes(monday, workouts.filter { it.day in monday..monday + 6 }.sumOf { it.minutes })
+        }
+    }
+
     data class HeatDay(val day: Long, val level: Int, val pr: Boolean, val future: Boolean)
 
     /**

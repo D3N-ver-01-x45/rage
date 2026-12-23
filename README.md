@@ -2,11 +2,32 @@
 
 A private, offline fitness tracker for Android, written in Kotlin with Jetpack Compose.
 
-- **Home**: GitHub-style training heatmap (last 20 weeks) and your day streak
-- **Train**: log sessions (type, minutes, intensity Easy → Beast)
-- **PRs**: log heavy sets, see estimated 1RM (Epley: `w × (1 + reps/30)`), NEW PR badges and a trend chart
+A Helm Soldier mascot lives on every page and reacts to what you log.
+
+<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/lifts.png" width="150" alt="Lifts"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/pr.png" width="150" alt="New PR"></p>
+<sub>Screens show made-up sample data.</sub>
+
+- **Home**: your day streak, this week as seven flames, a GitHub-style training heatmap (last 20 weeks) and your medal wall
+- **Train**: log sessions (type, minutes, intensity Easy → Beast) and see your minutes per week
+- **Lifts**: log sets, see estimated 1RM (Epley: `w × (1 + reps/30)`), NEW PR badges and a trend chart
 - **Food**: calorie log with a daily target from Mifflin-St Jeor × activity level ± goal
 - **Body**: body weight log with a trend chart, plus your profile
+
+## The Rage Lottie library
+
+Every moving picture in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
+
+- `mascot_*`: 11 moods of the Helm Soldier
+- `icon_*`: 15 icons that move once when you tap them
+- `muscle_*`: 13 target muscles on a front or back body (ready for the split library)
+
+They are drawn by a small Python script with no dependencies, so you can change a pose or add an icon in code:
+
+```bash
+python3 tools/lottie/build.py
+```
+
+`ui/lottie/RageLottie.kt` lists them by name for the app. If "Remove animations" is on in the phone's settings, everything holds still.
 
 ## Privacy
 
@@ -51,9 +72,10 @@ app/src/main/java/com/d3nver/rage/
 ├── MainActivity.kt        lock gate + screen holder
 ├── RageApp.kt             opens the encrypted database
 ├── data/                  Room tables (Entities.kt), queries (Daos.kt), database
-├── domain/Calc.kt         Epley, Mifflin-St Jeor, streaks, heatmap (unit tested)
+├── domain/                Calc.kt (Epley, Mifflin-St Jeor, streaks, heatmap), Badges.kt,
+│                          Intensity.kt, MascotBrain.kt (what the mascot does and says)
 ├── security/              database key (DbKey.kt), fingerprint/PIN lock (AppLock.kt)
-└── ui/                    theme, shared components, one file per screen
+└── ui/                    theme, shared components, the Lottie library, one file per screen
 ```
 
-Fonts are bundled under the SIL Open Font License (see `docs/font-licenses`): Rubik Distressed, Anton, Barlow, Barlow Condensed, JetBrains Mono.
+Fonts are bundled under the SIL Open Font License (see `docs/font-licenses`): Rubik Distressed, Anton, Barlow, Barlow Condensed, JetBrains Mono. Animations play with lottie-compose (Apache 2.0).
