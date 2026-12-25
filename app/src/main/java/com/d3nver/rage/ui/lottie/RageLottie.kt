@@ -61,6 +61,42 @@ fun Mood.raw(): Int = when (this) {
     Mood.GUARD -> R.raw.mascot_guard
 }
 
+/** The Helm Soldier in 32 states, numbered like the character sheets. Ready for the next patch: no screen uses them yet. */
+enum class Soldier(@param:RawRes val raw: Int) {
+    Weak(R.raw.soldier_01_weak),
+    Lean(R.raw.soldier_02_lean),
+    Fit(R.raw.soldier_03_fit),
+    Heavy(R.raw.soldier_04_heavy),
+    Eating(R.raw.soldier_05_eating),
+    Full(R.raw.soldier_06_full),
+    Lift(R.raw.soldier_07_lift),
+    PrRoar(R.raw.soldier_08_pr_roar),
+    SkinnyFat(R.raw.soldier_09_skinny_fat),
+    Hydrating(R.raw.soldier_10_hydrating),
+    Sleep(R.raw.soldier_11_sleep),
+    Sore(R.raw.soldier_12_sore),
+    Running(R.raw.soldier_13_running),
+    OnFire(R.raw.soldier_14_on_fire),
+    WeighIn(R.raw.soldier_15_weigh_in),
+    LevelUp(R.raw.soldier_16_level_up),
+    SkippedLegDay(R.raw.soldier_17_skipped_leg_day),
+    OnlyLegDay(R.raw.soldier_18_only_leg_day),
+    CurlBro(R.raw.soldier_19_curl_bro),
+    BellyBigArms(R.raw.soldier_20_belly_big_arms),
+    Stage1Beginner(R.raw.soldier_21_stage_1_beginner),
+    Stage2Toned(R.raw.soldier_22_stage_2_toned),
+    Stage3Hypertrophy(R.raw.soldier_23_stage_3_hypertrophy),
+    Stage4Titan(R.raw.soldier_24_stage_4_titan),
+    Ectomorph(R.raw.soldier_25_ectomorph),
+    Endomorph(R.raw.soldier_26_endomorph),
+    Shredded(R.raw.soldier_27_shredded),
+    DirtyBulk(R.raw.soldier_28_dirty_bulk),
+    Strongman(R.raw.soldier_29_strongman),
+    Endurance(R.raw.soldier_30_endurance),
+    Calisthenics(R.raw.soldier_31_calisthenics),
+    Rusty(R.raw.soldier_32_rusty),
+}
+
 enum class RageIcon(@param:RawRes val raw: Int) {
     Home(R.raw.icon_home),
     Train(R.raw.icon_train),

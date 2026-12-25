@@ -4,6 +4,9 @@ app/src/main/res/raw as Lottie files.
 
     python3 tools/lottie/build.py
 
+The 32 soldiers (soldier_01_weak to soldier_32_rusty) live in soldier_states.py,
+and the puppet they share is in soldier.py.
+
 To change a pose, edit the numbers in MOODS. To add an icon, add a function
 under "icons". Then run the command again and rebuild the app.
 """
@@ -11,6 +14,7 @@ import math
 import os
 
 from rage_lottie import *
+from soldier_states import soldiers
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/src/main/res/raw")
 SKIN, SKIN_DARK, STEEL_DARK = "#D9A074", "#B0754C", "#C4B5A6"
@@ -426,5 +430,6 @@ if __name__ == "__main__":
     icons()
     splits()
     muscles()
+    soldiers(OUT)
     files = sorted(os.listdir(OUT))
     print(len(files), "files,", sum(os.path.getsize(os.path.join(OUT, f)) for f in files) // 1024, "KB")

@@ -26,6 +26,8 @@ def _is_keys(v):
 
 def val(v, ease=0.42):
     """A plain value, or a dict {frame: value} which becomes eased keyframes."""
+    if _is_keys(v) and "k" in v:
+        return v  # already a finished Lottie value
     if not _is_keys(v):
         return {"a": 0, "k": _r(v)}
     items = sorted(v.items())

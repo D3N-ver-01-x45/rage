@@ -25,10 +25,11 @@ A Helm Soldier mascot lives on every page and reacts to what you log.
 Every moving picture in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
 
 - `mascot_*`: 11 moods of the Helm Soldier
+- `soldier_*`: the Helm Soldier in 32 states (moods, actions, growth stages and body types), a jointed puppet with a red crest. They are ready for the next version, no screen plays them yet
 - `icon_*`: 32 icons, 14 of them for training splits, that move once when you tap them
 - `muscle_*`: 26 muscles on a front or back body: 13 groups and 13 isolation targets
 
-They are drawn by a small Python script with no dependencies, so you can change a pose or add an icon in code:
+They are drawn by small Python scripts with no dependencies, so you can change a pose or add an icon in code:
 
 ```bash
 python3 tools/lottie/build.py
