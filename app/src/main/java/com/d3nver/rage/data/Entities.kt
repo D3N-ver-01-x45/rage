@@ -79,6 +79,26 @@ data class Profile(
     val weeklySessions: Int,  // weekly training goal shown on Home
 )
 
+/** Single-row table (id is always 1): the body the soldier started from. No row means you haven't picked one yet. */
+@Entity(tableName = "soldier")
+data class Soldier(
+    @PrimaryKey val id: Int = 1,
+    val bodyType: String,     // BodyType name
+    val startDay: Long,
+    val heightCm: Double? = null,
+)
+
+/** One glass or bottle of water. */
+@Entity(tableName = "water", indices = [Index("day")])
+data class WaterEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val ml: Int,
+)
+
+/** Not a table: calories logged on one day. */
+data class DayKcal(val day: Long, val kcal: Int)
+
 /** A food you logged before, offered as a one-tap quick add. */
 data class QuickFood(
     val name: String,

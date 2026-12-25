@@ -7,18 +7,29 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.d3nver.rage.RageApp
 import com.d3nver.rage.data.BodyWeight
+import com.d3nver.rage.data.DayKcal
 import com.d3nver.rage.data.FoodEntry
 import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.data.Profile
 import com.d3nver.rage.data.RageDatabase
+import com.d3nver.rage.data.Soldier
 import com.d3nver.rage.data.SplitPlan
+import com.d3nver.rage.data.WaterEntry
 import com.d3nver.rage.data.Workout
 import com.d3nver.rage.domain.Badges
+import com.d3nver.rage.domain.BodyScores
+import com.d3nver.rage.domain.BodyType
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.domain.Coach
+import com.d3nver.rage.domain.MascotStateEngine
+import com.d3nver.rage.domain.Reaction
+import com.d3nver.rage.domain.ReactionLine
 import com.d3nver.rage.domain.Splits
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -88,6 +100,65 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
             Badges.compute(w, l, bw, fd, p?.weeklySessions ?: 4)
         }.state(null)
 
+    private val today = LocalDate.now().toEpochDay()
+
+    /** The starting body you picked. [SoldierPick.loaded] is false until the database has answered. */
+    data class SoldierPick(val loaded: Boolean, val soldier: Soldier?)
+    val soldierPick = db.soldier().get().map { SoldierPick(true, it) }.state(SoldierPick(false, null))
+
+    val waterToday = db.water().mlForDay(today).state(0)
+
+    private data class Fuel(val kcal: List<DayKcal>, val target: Int?, val water: Int, val tracksWater: Boolean)
+    private val fuel = combine(db.food().kcalSince(today - 14), kcalTarget, db.water().mlForDay(today), db.water().everLogged(), ::Fuel)
+
+    /** The soldier's body, worked out from everything you logged. null until there is an answer. */
+    val body: StateFlow<BodyScores?> = combine(
+        combine(db.workouts().all(), db.lifts().all(), db.bodyWeight().all(), ::Triple), db.soldier().get(), advice, fuel,
+    ) { (w, l, bw), pick, tips, f ->
+        MascotStateEngine.scores(
+            MascotStateEngine.Log(
+                today = today, hour = LocalTime.now().hour,
+                type = BodyType.of(pick?.bodyType), startDay = pick?.startDay ?: today,
+                heightCm = pick?.heightCm, weightKg = bw.lastOrNull()?.kg,
+                lifts = l, workouts = w, kcal = f.kcal, kcalTarget = f.target,
+                waterMl = f.water, tracksWater = f.tracksWater,
+                restAdvised = tips?.firstOrNull()?.orders == Coach.Orders.REST,
+            ),
+        )
+    }.flowOn(Dispatchers.Default).state(null)
+
+    private val line = ReactionLine()
+    private var playing: Job? = null
+    private val _reaction = MutableStateFlow<Reaction?>(null)
+    /** The one-shot animation playing now, or null while the soldier idles. */
+    val reaction = _reaction.asStateFlow()
+
+    fun react(r: Reaction) {
+        if (!line.offer(r)) return
+        playing?.cancel()
+        playing = viewModelScope.launch {
+            var now: Reaction? = r
+            while (now != null) {
+                _reaction.value = now
+                delay(now.millis)
+                now = line.finish()
+            }
+            _reaction.value = null
+        }
+    }
+
+    fun pickBody(type: BodyType, heightCm: Double?, weightKg: Double?) = viewModelScope.launch {
+        db.soldier().save(Soldier(bodyType = type.name, startDay = today, heightCm = heightCm))
+        if (weightKg != null && weightKg != weights.first().lastOrNull()?.kg) db.bodyWeight().insert(BodyWeight(day = today, kg = weightKg))
+    }
+
+    /** Logs water and hands back how to undo it. */
+    fun addWater(ml: Int, onSaved: (undo: () -> Unit) -> Unit) = viewModelScope.launch {
+        val id = db.water().insert(WaterEntry(day = today, ml = ml))
+        react(Reaction.HYDRATING)
+        onSaved { viewModelScope.launch { db.water().delete(id) } }
+    }
+
     fun setFoodDay(day: LocalDate) {
         _foodDay.value = minOf(day, LocalDate.now())
     }
@@ -100,6 +171,9 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
 
     fun addFood(name: String, kcal: Int, proteinG: Int?) = viewModelScope.launch {
         db.food().insert(FoodEntry(day = _foodDay.value.toEpochDay(), name = name.trim(), kcal = kcal, proteinG = proteinG))
+        if (_foodDay.value.toEpochDay() != today) return@launch
+        val target = kcalTarget.value
+        react(if (target != null && db.food().kcalForDay(today).first() > target) Reaction.FULL_BURP else Reaction.EATING)
     }
     fun deleteFood(f: FoodEntry) = viewModelScope.launch { db.food().delete(f) }
     fun restoreFood(f: FoodEntry) = viewModelScope.launch { db.food().insert(f) }

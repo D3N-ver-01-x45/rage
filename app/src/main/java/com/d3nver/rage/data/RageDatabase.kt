@@ -24,9 +24,18 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** v0.7: the soldier's starting body, and a water log. Only adds tables, so all your old data stays. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS soldier (id INTEGER NOT NULL, bodyType TEXT NOT NULL, startDay INTEGER NOT NULL, heightCm REAL, PRIMARY KEY(id))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS water (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, day INTEGER NOT NULL, ml INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_water_day ON water (day)")
+    }
+}
+
 @Database(
-    entities = [Workout::class, LiftSet::class, FoodEntry::class, BodyWeight::class, Profile::class, SplitPlan::class],
-    version = 3,
+    entities = [Workout::class, LiftSet::class, FoodEntry::class, BodyWeight::class, Profile::class, SplitPlan::class, Soldier::class, WaterEntry::class],
+    version = 4,
     exportSchema = false,
 )
 abstract class RageDatabase : RoomDatabase() {
@@ -36,6 +45,8 @@ abstract class RageDatabase : RoomDatabase() {
     abstract fun bodyWeight(): BodyWeightDao
     abstract fun profile(): ProfileDao
     abstract fun splitPlan(): SplitPlanDao
+    abstract fun soldier(): SoldierDao
+    abstract fun water(): WaterDao
 
     companion object {
         /**
@@ -48,7 +59,7 @@ abstract class RageDatabase : RoomDatabase() {
             val key = DbKey.getOrCreate(context)
             return Room.databaseBuilder(context, RageDatabase::class.java, "rage.db")
                 .openHelperFactory(SupportOpenHelperFactory(key))
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
         }
     }
