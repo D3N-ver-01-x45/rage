@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,11 +45,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
+import kotlin.math.cos
+import kotlin.math.sin
 import java.time.LocalDate
 
 /**
@@ -102,11 +108,11 @@ fun Heatmap(
                     val topLeft = Offset(col * (c + g) + shift, row * (c + g) + shift)
                     val color = when {
                         d.future -> RageColors.Coal
-                        d.pr -> RageColors.Gold
                         else -> RageColors.Heat[d.level]
                     }
                     drawRoundRect(color.copy(alpha = local), topLeft, Size(sz, sz), r)
                     if (d.future) drawRoundRect(RageColors.Scar.copy(alpha = local), topLeft, Size(sz, sz), r, style = Stroke(1.dp.toPx()))
+                    if (d.pr && local > 0.9f) prStar(topLeft + Offset(sz / 2, sz / 2), sz)
                     val index = col * 7 + row
                     if (index == todayIndex && selectedDay == null) {
                         drawRoundRect(RageColors.Bone.copy(alpha = pulse * local), topLeft, Size(sz, sz), r, style = Stroke(1.5.dp.toPx()))
@@ -123,12 +129,27 @@ fun Heatmap(
 @Composable
 fun HeatLegend() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Less", style = RageType.Caption, color = RageColors.Ash)
-        RageColors.Heat.forEach { Swatch(it) }
-        Text("More", style = RageType.Caption, color = RageColors.Ash)
-        Swatch(RageColors.Gold)
+        Text("Light", style = RageType.Caption, color = RageColors.Ash)
+        RageColors.Heat.drop(1).forEach { Swatch(it) }
+        Text("All out", style = RageType.Caption, color = RageColors.Ash)
+        Canvas(Modifier.padding(start = 10.dp).size(14.dp)) { prStar(center, size.width) }
         Text("PR day", style = RageType.Caption, color = RageColors.Ash)
     }
+}
+
+/** The PR mark: a gold star on a dark dot, so it shows on every day color. */
+private fun DrawScope.prStar(at: Offset, cell: Float) {
+    drawCircle(RageColors.Void, cell * 0.42f, at)
+    val star = Path()
+    repeat(10) { i ->
+        val r = cell * if (i % 2 == 0) 0.36f else 0.16f
+        val a = Math.PI / 5 * i - Math.PI / 2
+        val x = at.x + r * cos(a).toFloat()
+        val y = at.y + r * sin(a).toFloat()
+        if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+    }
+    star.close()
+    drawPath(star, RageColors.Gold)
 }
 
 @Composable
@@ -201,56 +222,70 @@ fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) 
 }
 
 /**
- * Calorie ring: fills clockwise to your target, turns amber if you go over.
- * The number in the middle counts up.
+ * Big calorie ring around the mascot: fills clockwise to your target,
+ * turns neon red if you go over. The number counts up.
  */
 @Composable
-fun CalorieRing(eaten: Int, target: Int?, modifier: Modifier = Modifier) {
+fun CalorieRing(eaten: Int, target: Int?, diameter: Dp, modifier: Modifier = Modifier, mascot: @Composable BoxScope.() -> Unit) {
     val frac = if (target != null && target > 0) eaten.toFloat() / target else 0f
     val sweep by animateFloatAsState(
         frac.coerceIn(0f, 1f),
-        tween(800, easing = FastOutSlowInEasing),
+        tween(900, easing = FastOutSlowInEasing),
         label = "ring",
     )
     val over = target != null && eaten > target
-    val ringColor by animateColorAsState(if (over) RageColors.Amber else RageColors.Rage, label = "ringColor")
+    val ringColor by animateColorAsState(if (over) RageColors.Neon else RageColors.Amber, label = "ringColor")
     val shown = countUp(eaten)
-    Box(modifier.size(170.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(170.dp)) {
-            val stroke = 14.dp.toPx()
+    Box(modifier.size(diameter)) {
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = 24.dp.toPx()
             val arcSize = Size(size.width - stroke, size.height - stroke)
             val tl = Offset(stroke / 2, stroke / 2)
-            drawArc(RageColors.Ember, -90f, 360f, false, tl, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-            if (sweep > 0f) {
-                drawArc(
-                    Brush.sweepGradient(listOf(RageColors.Blood, ringColor, RageColors.Blood)),
-                    -90f, 360f * sweep, false, tl, arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }
+            drawCircle(RageColors.Void, size.minDimension / 2 - stroke / 2)
+            drawArc(RageColors.Ember, -90f, 360f, false, tl, arcSize, style = Stroke(stroke))
+            if (sweep > 0f) drawArc(ringColor, -90f, 360f * sweep, false, tl, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(shown.grouped(), style = RageType.NumberXL.copy(fontSize = RageType.NumberXL.fontSize * 0.8f), color = RageColors.Bone)
+        mascot()
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = diameter * 0.12f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(shown.grouped(), style = RageType.NumberXL.copy(fontSize = 32.sp), color = RageColors.Bone)
             Text(
                 if (target != null) "of ${target.grouped()} kcal" else "kcal",
-                style = RageType.BodyS, color = RageColors.Ash,
+                style = RageType.BodyS, color = RageColors.Bone,
             )
         }
     }
 }
 
-/** Calories eaten vs target. Turns amber when you go over. */
+/** Minutes per week as solid bars that grow in. This week is bright. */
 @Composable
-fun TargetBar(eaten: Int, target: Int, modifier: Modifier = Modifier) {
-    val frac = if (target > 0) (eaten.toFloat() / target).coerceIn(0f, 1f) else 0f
-    val over = target in 1 until eaten
-    Box(modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(RageColors.Ember)) {
-        Box(
-            Modifier
-                .fillMaxWidth(frac)
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(if (over) RageColors.Amber else RageColors.Blood)
-        )
+fun WeekBars(weeks: List<Calc.WeekMinutes>, modifier: Modifier = Modifier) {
+    val grow = appearProgress(700, key = weeks)
+    val top = weeks.maxOf { it.minutes }.coerceAtLeast(1)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+        weeks.forEachIndexed { i, w ->
+            val now = i == weeks.lastIndex
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    w.minutes.grouped(), style = RageType.NumberM.copy(fontSize = 13.sp), maxLines = 1,
+                    color = if (now) RageColors.Bone else RageColors.Ash,
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(4.dp + 62.dp * (w.minutes.toFloat() / top) * grow)
+                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                        .background(if (w.minutes == 0) RageColors.Ember else if (now) RageColors.Rage else RageColors.Maroon)
+                )
+                Text(
+                    if (now) "This wk" else LocalDate.ofEpochDay(w.monday).format(ShortDate),
+                    style = RageType.Caption.copy(fontSize = 12.sp), maxLines = 1,
+                    color = if (now) RageColors.Bone else RageColors.Ash,
+                )
+            }
+        }
     }
 }
 

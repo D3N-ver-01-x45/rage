@@ -44,6 +44,15 @@ interface FoodDao {
     @Query("SELECT COALESCE(SUM(kcal), 0) FROM food WHERE day = :day")
     fun kcalForDay(day: Long): Flow<Int>
 
+    @Query(
+        "SELECT day, COALESCE(SUM(proteinG), 0) AS grams, COUNT(proteinG) = COUNT(*) AS complete " +
+            "FROM food GROUP BY day ORDER BY day DESC LIMIT 14"
+    )
+    fun proteinDays(): Flow<List<ProteinDay>>
+
+    @Query("SELECT day, SUM(kcal) AS kcal FROM food WHERE day >= :from GROUP BY day")
+    fun kcalSince(from: Long): Flow<List<DayKcal>>
+
     // SQLite returns the other columns from the row that has MAX(createdAt).
     @Query(
         "SELECT name, kcal, proteinG FROM food GROUP BY name COLLATE NOCASE " +
@@ -77,4 +86,40 @@ interface ProfileDao {
 
     @Upsert
     suspend fun save(profile: Profile)
+}
+
+@Dao
+interface SplitPlanDao {
+    @Query("SELECT splitId FROM split_plan WHERE id = 1")
+    fun followed(): Flow<String?>
+
+    @Upsert
+    suspend fun save(plan: SplitPlan)
+
+    @Query("DELETE FROM split_plan")
+    suspend fun clear()
+}
+
+@Dao
+interface SoldierDao {
+    @Query("SELECT * FROM soldier WHERE id = 1")
+    fun get(): Flow<Soldier?>
+
+    @Upsert
+    suspend fun save(soldier: Soldier)
+}
+
+@Dao
+interface WaterDao {
+    @Query("SELECT COALESCE(SUM(ml), 0) FROM water WHERE day = :day")
+    fun mlForDay(day: Long): Flow<Int>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM water)")
+    fun everLogged(): Flow<Boolean>
+
+    @Insert
+    suspend fun insert(entry: WaterEntry): Long
+
+    @Query("DELETE FROM water WHERE id = :id")
+    suspend fun delete(id: Long)
 }

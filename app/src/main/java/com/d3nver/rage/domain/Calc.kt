@@ -19,6 +19,17 @@ object Calc {
     fun e1rm(set: LiftSet): Double = epley(set.weightKg, set.reps)
 
     /**
+     * What the set says you COULD lift: reps you did plus reps you had left.
+     * Only for RIR 0-3 and up to 10 reps in total, where guesses are good enough.
+     * An estimate for the coach. PRs always use the reps you really did.
+     */
+    fun potential(set: LiftSet): Double {
+        val rir = set.rir ?: return e1rm(set)
+        val total = set.reps + rir
+        return if (rir in 1..3 && total <= 10) epley(set.weightKg, total) else e1rm(set)
+    }
+
+    /**
      * The number we track for a set: estimated 1RM in kg for weighted lifts,
      * reps for bodyweight moves (pull-ups, push-ups, burpees...).
      */
@@ -155,7 +166,7 @@ object Calc {
         return out
     }
 
-    /** Heat level 1..4 from the day's contributions, or the session intensity if that is higher. */
+    /** For the badges, whose rules must not change: level 1..4 from the day's contributions, or the session intensity if that is higher. */
     fun activityLevels(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
         val maxIntensity = workouts.groupBy { it.day }.mapValues { (_, l) -> l.maxOf { it.intensity } }
         return contributions(workouts, lifts).mapValues { (day, n) ->
@@ -169,16 +180,27 @@ object Calc {
         }
     }
 
+    data class WeekMinutes(val monday: Long, val minutes: Int)
+
+    /** Session minutes per week (Monday to Sunday), oldest first. The last one is this week. */
+    fun weeklyMinutes(workouts: List<Workout>, today: LocalDate, weeks: Int): List<WeekMinutes> {
+        val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
+        return List(weeks) { i ->
+            val monday = thisMonday - 7L * (weeks - 1 - i)
+            WeekMinutes(monday, workouts.filter { it.day in monday..monday + 6 }.sumOf { it.minutes })
+        }
+    }
+
     data class HeatDay(val day: Long, val level: Int, val pr: Boolean, val future: Boolean)
 
     /**
      * GitHub-style grid: [weeks] columns of 7 days (Mon..Sun), the last column is this week.
-     * level is 0 (rest) to 4 (beast), taken from the hardest session that day.
+     * level is 0 (rest) to 5 (all out), see [Load].
      */
     fun heatmap(
         today: LocalDate,
         weeks: Int,
-        intensityByDay: Map<Long, Int>,
+        levelByDay: Map<Long, Int>,
         prDays: Set<Long>,
     ): List<HeatDay> {
         val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -188,7 +210,7 @@ object Calc {
             val d = start.plusDays(i.toLong()).toEpochDay()
             HeatDay(
                 day = d,
-                level = (intensityByDay[d] ?: 0).coerceIn(0, 4),
+                level = (levelByDay[d] ?: 0).coerceIn(0, 5),
                 pr = d in prDays,
                 future = d > todayEpoch,
             )

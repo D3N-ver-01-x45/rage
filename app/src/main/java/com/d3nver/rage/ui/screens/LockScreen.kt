@@ -1,30 +1,33 @@
 package com.d3nver.rage.ui.screens
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.d3nver.rage.R
-import com.d3nver.rage.ui.components.BrushStrokes
+import com.d3nver.rage.domain.MascotBrain.Mood
+import com.d3nver.rage.ui.components.Backdrop
 import com.d3nver.rage.ui.components.RageButton
+import com.d3nver.rage.ui.components.Scene
+import com.d3nver.rage.ui.lottie.Mascot
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
+/** The mascot stands guard with its shield until you unlock. */
 @Composable
 fun LockScreen(
     message: String?,
@@ -32,25 +35,30 @@ fun LockScreen(
     onUnlock: () -> Unit,
     onContinueWithoutLock: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        BrushStrokes(seed = 3, modifier = Modifier.fillMaxWidth().height(260.dp))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sceneHeight = (maxHeight - 230.dp).coerceIn(400.dp, 700.dp)
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            Modifier.fillMaxSize().background(RageColors.Void).verticalScroll(rememberScrollState()).navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            Image(painterResource(R.drawable.logo_emblem), contentDescription = "Rage emblem", modifier = Modifier.size(160.dp))
-            Spacer(Modifier.height(20.dp))
-            Text("RAGE", style = RageType.DisplayXL, color = RageColors.Bone)
-            Text("SELF TRACKER", style = RageType.Subtitle, color = RageColors.Gold)
-            Spacer(Modifier.height(40.dp))
-            if (!noScreenLock) RageButton("UNLOCK", onUnlock, iconRes = R.drawable.ic_lock)
-            if (message != null) {
-                Spacer(Modifier.height(16.dp))
-                Text(message, style = RageType.BodyS, color = RageColors.Ash, textAlign = TextAlign.Center)
+            Scene(Backdrop.Battle, sceneHeight) {
+                Column(Modifier.align(Alignment.TopCenter).padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("RAGE", style = RageType.DisplayXL, color = RageColors.Bone)
+                    Text("Self Tracker", style = RageType.SceneLine, color = RageColors.Bone)
+                }
+                Mascot(Mood.GUARD, (sceneHeight - 130.dp).coerceAtMost(480.dp), Modifier.align(Alignment.BottomCenter).offset(y = (-4).dp))
             }
-            if (noScreenLock) {
-                TextButton(onClick = onContinueWithoutLock) { Text("Continue without a lock", color = RageColors.Rage) }
+            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!noScreenLock) RageButton("UNLOCK", onUnlock, iconRes = R.drawable.ic_lock)
+                if (message != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(message, style = RageType.BodyM, color = RageColors.Bone, textAlign = TextAlign.Center)
+                }
+                if (noScreenLock) {
+                    TextButton(onClick = onContinueWithoutLock) {
+                        Text("Continue without a lock", style = RageType.Label, color = RageColors.Neon)
+                    }
+                }
             }
         }
     }

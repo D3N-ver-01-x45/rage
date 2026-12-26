@@ -26,6 +26,8 @@ data class Workout(
  * Barbell/dumbbell: Squat 120 kg x 5 (weightKg = load).
  * Bodyweight (pull-ups, push-ups, burpees...): bodyweight = true, weightKg = ADDED
  * weight (0 for plain bodyweight), and progress is measured in reps.
+ * rir = reps in reserve, the reps you could still have done: 0 is failure, 5 means
+ * "5 or more", null means not logged.
  */
 @Entity(tableName = "lift_sets", indices = [Index("lift"), Index("day")])
 data class LiftSet(
@@ -35,7 +37,18 @@ data class LiftSet(
     val weightKg: Double,
     val reps: Int,
     @ColumnInfo(defaultValue = "0") val bodyweight: Boolean = false,
+    val rir: Int? = null,
 )
+
+/** Single-row table (id is always 1): the training split you follow. No row means none. */
+@Entity(tableName = "split_plan")
+data class SplitPlan(
+    @PrimaryKey val id: Int = 1,
+    val splitId: String,      // Splits.Split.id
+)
+
+/** Not a table: protein logged on one day. complete = every entry that day had a protein number. */
+data class ProteinDay(val day: Long, val grams: Int, val complete: Boolean)
 
 @Entity(tableName = "food", indices = [Index("day")])
 data class FoodEntry(
@@ -65,6 +78,26 @@ data class Profile(
     val goal: String,         // Calc.Goal name
     val weeklySessions: Int,  // weekly training goal shown on Home
 )
+
+/** Single-row table (id is always 1): the body the soldier started from. No row means you haven't picked one yet. */
+@Entity(tableName = "soldier")
+data class Soldier(
+    @PrimaryKey val id: Int = 1,
+    val bodyType: String,     // BodyType name
+    val startDay: Long,
+    val heightCm: Double? = null,
+)
+
+/** One glass or bottle of water. */
+@Entity(tableName = "water", indices = [Index("day")])
+data class WaterEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val day: Long,
+    val ml: Int,
+)
+
+/** Not a table: calories logged on one day. */
+data class DayKcal(val day: Long, val kcal: Int)
 
 /** A food you logged before, offered as a one-tap quick add. */
 data class QuickFood(

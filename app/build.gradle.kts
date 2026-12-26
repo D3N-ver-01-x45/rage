@@ -14,8 +14,8 @@ android {
         applicationId = "com.d3nver.rage"
         minSdk = 30          // Android 11+: biometric OR phone PIN in one prompt
         targetSdk = 36       // Android 16 (your Redmi Note 14)
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.6.0"
     }
 
     buildTypes {
@@ -62,6 +62,9 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.sqlite)
     implementation(libs.sqlcipher.android)
+
+    // Plays the mascot and icon animations bundled in res/raw
+    implementation(libs.lottie.compose)
 
     testImplementation(libs.junit)
 }

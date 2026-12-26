@@ -1,6 +1,24 @@
 package com.d3nver.rage.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.d3nver.rage.ui.lottie.LottieIcon
+import com.d3nver.rage.ui.lottie.RageIcon
+import com.d3nver.rage.ui.lottie.motionOn
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -70,84 +88,6 @@ fun Double.oneDecimal(): String = String.format(Locale.US, "%.1f", this)
 fun Int.grouped(): String = String.format(Locale.US, "%,d", this)
 fun String.toNumberOrNull(): Double? = trim().replace(',', '.').toDoubleOrNull()
 
-/**
- * Screen header from the Figma "header" frame: diagonal dry-brush strokes and
- * splatter behind a Rubik Distressed title, gold subtitle, lock button on the right.
- */
-@Composable
-fun BrushHeader(
-    title: String,
-    subtitle: String,
-    @Suppress("UNUSED_PARAMETER") onLock: () -> Unit = {}, // lock button removed in v0.4; auto-lock on leave stays
-    modifier: Modifier = Modifier,
-    seed: Int = 7,
-    leading: (@Composable () -> Unit)? = null,
-) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(96.dp)
-            .clipToBounds()
-    ) {
-        BrushStrokes(seed, Modifier.matchParentSize())
-        Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (leading != null) leading()
-            Text(title, style = RageType.DisplayL, color = RageColors.Bone, maxLines = 1)
-        }
-        Text(
-            subtitle,
-            style = RageType.Subtitle,
-            color = RageColors.Gold,
-            modifier = Modifier.padding(start = 2.dp, top = 70.dp),
-            maxLines = 1,
-        )
-    }
-}
-
-/** Procedural version of the Figma brush: same palette, same up-right lean. */
-@Composable
-fun BrushStrokes(seed: Int, modifier: Modifier = Modifier) {
-    val palette = listOf(RageColors.MaroonDeep, RageColors.Maroon, RageColors.Blood)
-    Canvas(modifier) {
-        val rnd = Random(seed)
-        val w = size.width
-        val h = size.height
-        repeat(9) {
-            val color = palette[rnd.nextInt(palette.size)]
-            val alpha = 0.45f + rnd.nextFloat() * 0.4f
-            val startX = -0.5f * w + rnd.nextFloat() * 1.1f * w
-            val startY = h * (1.05f + rnd.nextFloat() * 0.6f)
-            val length = w * (0.5f + rnd.nextFloat() * 0.5f)
-            val endX = startX + length
-            val endY = startY - length * (0.45f + rnd.nextFloat() * 0.15f)
-            val thick = (5f + rnd.nextFloat() * 12f) * density
-            // tapered parallelogram = one dry brush stroke
-            val dx = endX - startX
-            val dy = endY - startY
-            val len = kotlin.math.sqrt(dx * dx + dy * dy)
-            val nx = -dy / len
-            val ny = dx / len
-            val path = Path().apply {
-                moveTo(startX, startY)
-                lineTo(startX + dx * 0.15f + nx * thick, startY + dy * 0.15f + ny * thick)
-                lineTo(startX + dx * 0.85f + nx * thick * 0.7f, startY + dy * 0.85f + ny * thick * 0.7f)
-                lineTo(endX, endY)
-                lineTo(startX + dx * 0.6f - nx * thick * 0.4f, startY + dy * 0.6f - ny * thick * 0.4f)
-                close()
-            }
-            drawPath(path, color.copy(alpha = alpha * 0.75f))
-        }
-        repeat(36) {
-            val c = if (rnd.nextBoolean()) RageColors.Rage else RageColors.Gold
-            drawCircle(
-                color = c.copy(alpha = 0.55f),
-                radius = (0.6f + rnd.nextFloat() * 1.6f) * density,
-                center = Offset(rnd.nextFloat() * w, rnd.nextFloat() * h),
-            )
-        }
-    }
-}
-
 /** Primary button: blood red, bone text, red glow. */
 @Composable
 fun RageButton(
@@ -157,7 +97,7 @@ fun RageButton(
     iconRes: Int? = R.drawable.ic_plus,
     enabled: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(16.dp)
     val interaction = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
     val glow by animateDpAsState(if (enabled) 10.dp else 0.dp, label = "glow")
@@ -185,52 +125,41 @@ fun RageButton(
 }
 
 @Composable
-fun RageCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(RageColors.Coal)
-            .border(1.dp, RageColors.Scar, RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        content = content,
-    )
-}
-
-@Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = RageType.H1, color = RageColors.Bone, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = RageType.LabelCaps, color = RageColors.Ash)
+        if (trailing != null) Text(trailing, style = RageType.BodyS, color = RageColors.Ash)
     }
 }
 
+data class Stat(val value: String, val label: String, val color: Color = RageColors.Bone)
+
+/** Numbers side by side with thin lines between them. */
 @Composable
-fun RowScope.StatTile(value: String, label: String, valueColor: Color = RageColors.Bone, onClick: (() -> Unit)? = null) {
-    Column(
-        Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(RageColors.Ember)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(value, style = RageType.NumberM, color = valueColor, maxLines = 1)
-        Text(label, style = RageType.LabelSmall, color = RageColors.Ash, maxLines = 1)
+fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        stats.forEachIndexed { i, s ->
+            if (i > 0) {
+                Box(Modifier.width(1.dp).fillMaxHeight().background(RageColors.Bone.copy(alpha = 0.16f)))
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                Text(s.value, style = RageType.NumberM.copy(fontSize = 24.sp), color = s.color, maxLines = 1)
+                Text(s.label, style = RageType.BodyS, color = RageColors.Ash)
+            }
+        }
     }
 }
 
-/** Pill chip from the PR screen: selected = blood, otherwise ember with a scar border. */
+/** Pill chip: bone when selected, otherwise just an outline. */
 @Composable
 fun RageChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
     val interaction = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
-    val bg by animateColorAsState(if (selected) RageColors.Blood else RageColors.Ember, label = "chipBg")
-    val fg by animateColorAsState(if (selected) RageColors.Bone else RageColors.Ash, label = "chipFg")
-    val border by animateColorAsState(if (selected) RageColors.Blood else RageColors.Scar, label = "chipBorder")
+    val bg by animateColorAsState(if (selected) RageColors.Bone else RageColors.Void, label = "chipBg")
+    val fg by animateColorAsState(if (selected) RageColors.Void else RageColors.Bone, label = "chipFg")
+    val border by animateColorAsState(if (selected) RageColors.Bone else RageColors.Scar, label = "chipBorder")
     Box(
         Modifier
             .pressScale(interaction, 0.92f)
@@ -241,7 +170,9 @@ fun RageChip(text: String, selected: Boolean, onClick: () -> Unit) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(text, style = RageType.Chip, color = fg)
     }
@@ -257,39 +188,22 @@ fun GoldBadge(text: String) {
     ) { Text(text, style = RageType.LabelSmall.copy(letterSpacing = 0.88.sp), color = RageColors.Void) }
 }
 
-/** List row used for PRs, food, workouts and weights: title + subtitle left, number right. */
+/** Plain list row with a thin line under it: title and subtitle left, number right. */
 @Composable
-fun DataRow(
-    title: String,
-    subtitle: String,
-    value: String,
-    unit: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = RageColors.Bone,
-    badge: String? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(RageColors.Ember)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1)
-                if (badge != null) GoldBadge(badge)
+fun LogRow(title: String, subtitle: String?, value: String, unit: String, onClick: () -> Unit) {
+    Column(Modifier.background(RageColors.Void).clickable(onClick = onClick).padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = RageType.BodyS, color = RageColors.Ash, maxLines = 1)
             }
-            Text(subtitle, style = RageType.BodyS, color = RageColors.Ash, maxLines = 1)
+            Text(value, style = RageType.NumberM, color = RageColors.Bone, modifier = Modifier.padding(start = 12.dp))
+            Text(unit, style = RageType.BodyS, color = RageColors.Ash, modifier = Modifier.padding(start = 5.dp))
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(value, style = RageType.NumberM, color = valueColor)
-            Text(unit, style = RageType.LabelSmall, color = RageColors.Ash)
-        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(RageColors.Scar.copy(alpha = 0.6f)))
     }
 }
 
@@ -297,7 +211,7 @@ fun DataRow(
 @Composable
 fun DayStepper(day: LocalDate, onChange: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     val today = remember { LocalDate.now() }
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onChange(day.minusDays(1)) }) {
             Icon(painterResource(R.drawable.ic_chevron_left), "Previous day", tint = RageColors.Bone)
         }
@@ -309,13 +223,12 @@ fun DayStepper(day: LocalDate, onChange: (LocalDate) -> Unit, modifier: Modifier
             },
             style = RageType.CardTitle,
             color = RageColors.Bone,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
         )
         IconButton(onClick = { onChange(day.plusDays(1)) }, enabled = day < today) {
             Icon(
                 painterResource(R.drawable.ic_chevron_right), "Next day",
-                tint = if (day < today) RageColors.Bone else RageColors.Scar,
+                tint = RageColors.Bone.copy(alpha = if (day < today) 1f else 0.3f),
             )
         }
     }
@@ -398,96 +311,105 @@ fun EmptyNote(text: String) {
         style = RageType.BodyS,
         color = RageColors.Ash,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
 
-enum class Tab(val label: String, val icon: Int) {
-    Home("Home", R.drawable.ic_home),
-    Train("Train", R.drawable.ic_train),
-    Prs("Lifts", R.drawable.ic_prs),
-    Food("Food", R.drawable.ic_food),
+enum class Tab(val label: String, val icon: RageIcon) {
+    Home("Home", RageIcon.Home),
+    Train("Train", RageIcon.Train),
+    Prs("Lifts", RageIcon.Lifts),
+    Food("Food", RageIcon.Food),
 }
 
+/** Height of the bottom bar, without the phone's own navigation area under it. */
+val BottomBarHeight = 84.dp
+
 /**
- * Bottom bar: two tabs, a raised + button in the middle, two tabs.
- * The + turns into an x while the quick-log menu is open.
+ * Bottom bar: two tabs, the + button, two tabs. The + sits fully inside the bar,
+ * so it can never cover what is on the page.
  */
 @Composable
 fun BottomNav(selected: Tab?, fabOpen: Boolean, onFab: () -> Unit, onSelect: (Tab) -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().background(RageColors.Coal).tourTarget("nav")) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(RageColors.Scar))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Tab.entries.forEachIndexed { index, tab ->
-                    if (index == 2) Spacer(Modifier.width(72.dp))
-                    NavItem(tab, tab == selected) {
-                        if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelect(tab)
+    Column(Modifier.fillMaxWidth().background(RageColors.Coal).tourTarget("nav")) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(RageColors.Scar))
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().height(BottomBarHeight).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Tab.entries.forEachIndexed { index, tab ->
+                if (index == 2) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Fab(open = fabOpen) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onFab()
+                        }
                     }
+                }
+                NavItem(tab, tab == selected, Modifier.weight(1f)) {
+                    if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelect(tab)
                 }
             }
         }
-        Fab(open = fabOpen, modifier = Modifier.align(Alignment.TopCenter).offset(y = (-18).dp)) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onFab()
-        }
     }
 }
 
 @Composable
-private fun NavItem(tab: Tab, active: Boolean, onClick: () -> Unit) {
-    val indicatorW by animateDpAsState(if (active) 24.dp else 0.dp, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium), label = "ind")
-    val iconTint by animateColorAsState(if (active) RageColors.Rage else RageColors.Ash, label = "navIcon")
-    val labelColor by animateColorAsState(if (active) RageColors.Bone else RageColors.Ash, label = "navLabel")
-    val lift by animateDpAsState(if (active) (-2).dp else 0.dp, label = "navLift")
+private fun NavItem(tab: Tab, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val pill by animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium), label = "pill")
+    val tint by animateColorAsState(if (active) RageColors.Bone else RageColors.Ash, label = "navTint")
+    var plays by remember { mutableIntStateOf(0) }
     val interaction = remember { MutableInteractionSource() }
     Column(
-        Modifier
-            .width(68.dp)
-            .pressScale(interaction, 0.9f)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
-            .padding(bottom = 8.dp),
+        modifier
+            .fillMaxHeight()
+            .pressScale(interaction, 0.92f)
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(active, interaction, LocalIndication.current, role = Role.Tab) { plays++; onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
-        Box(
-            Modifier
-                .width(indicatorW)
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(RageColors.Rage)
-        )
-        Spacer(Modifier.height(6.dp))
-        Icon(painterResource(tab.icon), tab.label, tint = iconTint, modifier = Modifier.size(24.dp).offset(y = lift))
-        Text(tab.label, style = RageType.Nav, color = labelColor)
+        Box(Modifier.size(52.dp, 32.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { scaleX = pill; alpha = pill.coerceIn(0f, 1f) }
+                    .background(RageColors.Blood, CircleShape)
+            )
+            LottieIcon(tab.icon, null, tint, plays = plays)
+        }
+        Text(tab.label, style = RageType.Nav, color = tint)
     }
 }
 
 @Composable
-private fun Fab(open: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val rotation by animateFloatAsState(if (open) 135f else 0f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium), label = "fabRot")
-    val bg by animateColorAsState(if (open) RageColors.Ember else RageColors.Blood, label = "fabBg")
+private fun Fab(open: Boolean, onClick: () -> Unit) {
+    val rotation by animateFloatAsState(if (open) 135f else 0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium), label = "fabRot")
+    val bg by animateColorAsState(if (open) RageColors.Scar else RageColors.Blood, label = "fabBg")
     val interaction = remember { MutableInteractionSource() }
+    val motion = motionOn()
+    // eight sparks fly out each time the menu opens, but stay inside the bar
+    val spark = remember { Animatable(1f) }
+    LaunchedEffect(open) { if (open && motion) { spark.snapTo(0f); spark.animateTo(1f, tween(380)) } }
     Box(
-        modifier
-            .tourTarget("fab")
+        Modifier
             .size(60.dp)
+            .tourTarget("fab")
+            .drawBehind {
+                val t = spark.value
+                if (t < 1f) repeat(8) { i ->
+                    val a = Math.PI / 4 * i + 0.4
+                    val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
+                    val r = size.minDimension / 2 + 10.dp.toPx() * t
+                    drawLine(RageColors.Amber.copy(alpha = 1f - t), center + dir * (r - 5.dp.toPx()), center + dir * r, 2.5.dp.toPx(), StrokeCap.Round)
+                }
+            }
             .pressScale(interaction, 0.88f)
-            .shadow(14.dp, CircleShape, ambientColor = RageColors.Rage, spotColor = RageColors.Rage)
             .clip(CircleShape)
             .background(bg)
-            .border(2.dp, RageColors.Void, CircleShape)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

@@ -27,10 +27,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,22 +44,25 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.d3nver.rage.R
+import androidx.compose.ui.unit.sp
 import com.d3nver.rage.domain.Badges
+import com.d3nver.rage.domain.MascotBrain
+import com.d3nver.rage.ui.lottie.LottieIcon
+import com.d3nver.rage.ui.lottie.Mascot
+import com.d3nver.rage.ui.lottie.RageIcon
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
-fun Badges.Kind.icon(): Int = when (this) {
-    Badges.Kind.STREAK -> R.drawable.ic_flame
-    Badges.Kind.PR -> R.drawable.ic_prs
-    Badges.Kind.REPS -> R.drawable.ic_train
-    Badges.Kind.SESSIONS -> R.drawable.ic_train
-    Badges.Kind.FUEL -> R.drawable.ic_food
-    Badges.Kind.BODY -> R.drawable.ic_scale
+fun Badges.Kind.icon(): RageIcon = when (this) {
+    Badges.Kind.STREAK -> RageIcon.Flame
+    Badges.Kind.PR -> RageIcon.Lifts
+    Badges.Kind.REPS -> RageIcon.Train
+    Badges.Kind.SESSIONS -> RageIcon.Run
+    Badges.Kind.FUEL -> RageIcon.Food
+    Badges.Kind.BODY -> RageIcon.Scale
 }
 
 /**
@@ -65,7 +70,7 @@ fun Badges.Kind.icon(): Int = when (this) {
  * Locked: dark face, and a red arc showing how close you are.
  */
 @Composable
-fun BadgeMedal(badge: Badges.Badge, size: Dp, modifier: Modifier = Modifier) {
+fun BadgeMedal(badge: Badges.Badge, size: Dp, modifier: Modifier = Modifier, plays: Int = 0) {
     val arc by animateFloatAsState(badge.fraction, tween(700, easing = FastOutSlowInEasing), label = "badgeArc")
     val shine by rememberInfiniteTransition(label = "shine").animateFloat(
         -1f, 2f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "shineX",
@@ -98,34 +103,55 @@ fun BadgeMedal(badge: Badges.Badge, size: Dp, modifier: Modifier = Modifier) {
                 if (arc > 0f) drawArc(RageColors.Rage, -90f, 360f * arc, false, tl, inner, style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
-        Icon(
-            painterResource(badge.kind.icon()), null,
-            tint = if (badge.earned) RageColors.Gold else RageColors.Ash,
-            modifier = Modifier.size(size * 0.42f),
+        LottieIcon(
+            badge.kind.icon(), null, if (badge.earned) RageColors.Gold else RageColors.Ash,
+            size = size * 0.42f, plays = plays,
         )
     }
 }
 
-/** Medal + name + progress, used in the badge grid. */
+/** The medal hanging on its ribbon: red once earned, dark until then. */
+@Composable
+fun RibbonMedal(badge: Badges.Badge, size: Dp, modifier: Modifier = Modifier, plays: Int = 0) {
+    Box(modifier.size(size, size * 1.32f)) {
+        Canvas(Modifier.matchParentSize()) {
+            val u = this.size.width / 76f
+            val color = if (badge.earned) RageColors.Rage else RageColors.Scar
+            fun tail(vararg p: Pair<Float, Float>) = drawPath(
+                Path().apply {
+                    p.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * u, y * u) else lineTo(x * u, y * u) }
+                    close()
+                },
+                color,
+            )
+            tail(20f to 60f, 12f to 94f, 26f to 88f, 34f to 98f, 40f to 62f)
+            tail(56f to 60f, 64f to 94f, 50f to 88f, 42f to 98f, 36f to 62f)
+        }
+        BadgeMedal(badge, size, plays = plays)
+    }
+}
+
+/** Medal + name + progress, used on the medal wall. */
 @Composable
 fun BadgeTile(badge: Badges.Badge, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+    var plays by remember { mutableIntStateOf(0) }
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .clickable { plays++; onClick() }
+            .padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        BadgeMedal(badge, 64.dp)
+        RibbonMedal(badge, 68.dp, plays = plays)
         Text(
-            badge.title, style = RageType.LabelSmall,
+            badge.title, style = RageType.BodyS.copy(lineHeight = 15.sp),
             color = if (badge.earned) RageColors.Bone else RageColors.Ash,
-            textAlign = TextAlign.Center, maxLines = 1,
+            textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 2.dp),
         )
         Text(
-            if (badge.earned) "EARNED" else "${badge.progress.coerceAtMost(badge.goal).grouped()} / ${badge.goal.grouped()}",
-            style = RageType.Caption,
+            if (badge.earned) "Earned" else "${badge.progress.coerceAtMost(badge.goal).grouped()} of ${badge.goal.grouped()}",
+            style = RageType.BodyS,
             color = if (badge.earned) RageColors.Gold else RageColors.Ash,
         )
     }
@@ -156,13 +182,14 @@ fun BadgeUnlockBanner(badge: Badges.Badge?, visible: Boolean, modifier: Modifier
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BadgeMedal(b, 44.dp)
-            Spacer(Modifier.width(12.dp))
+            Mascot(MascotBrain.Mood.MEDAL, 84.dp)
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("BADGE UNLOCKED", style = RageType.LabelSmall, color = RageColors.Gold)
+                Text("Badge unlocked", style = RageType.Label, color = RageColors.Gold)
                 Text(b.title, style = RageType.H1, color = RageColors.Bone)
-                Text(b.description, style = RageType.Caption, color = RageColors.Ash)
+                Text(b.description, style = RageType.BodyS, color = RageColors.Ash)
             }
+            BadgeMedal(b, 44.dp, plays = if (visible) 1 else 0)
         }
     }
 }

@@ -5,9 +5,17 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import com.d3nver.rage.security.AppLock
 import com.d3nver.rage.ui.RageRoot
@@ -35,15 +43,21 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             RageTheme {
-                if (Session.unlocked) {
-                    RageRoot(onLock = { Session.unlocked = false })
-                } else {
-                    LockScreen(
-                        message = lockMessage,
-                        noScreenLock = noScreenLock,
-                        onUnlock = ::unlock,
-                        onContinueWithoutLock = { Session.unlocked = true },
-                    )
+                Box(Modifier.fillMaxSize()) {
+                    if (Session.unlocked) RageRoot()
+                    // locking covers the app at once; unlocking lets the guard step aside
+                    AnimatedVisibility(
+                        visible = !Session.unlocked,
+                        enter = EnterTransition.None,
+                        exit = slideOutHorizontally(tween(320)) { it } + fadeOut(tween(320)),
+                    ) {
+                        LockScreen(
+                            message = lockMessage,
+                            noScreenLock = noScreenLock,
+                            onUnlock = ::unlock,
+                            onContinueWithoutLock = { Session.unlocked = true },
+                        )
+                    }
                 }
             }
         }
