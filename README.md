@@ -39,10 +39,9 @@ Calisthenics has three levels: beginner, strength and hypertrophy. Home Workout 
 
 ## The Rage Lottie library
 
-Every moving icon and muscle in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
+Every moving icon in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
 
 - `icon_*`: 38 icons, 18 of them for training splits, that move once when you tap them
-- `muscle_*`: 26 muscles on a front or back body: 13 groups and 13 isolation targets
 
 They are drawn by small Python scripts with no dependencies, so you can add an icon in code:
 
@@ -51,6 +50,10 @@ python3 tools/lottie/build.py
 ```
 
 `ui/lottie/RageLottie.kt` lists them by name for the app. If "Remove animations" is on in the phone's settings, everything holds still.
+
+## The muscle map
+
+`app/src/main/assets/muscles` holds a front and a back body, cut out of hand-made anatomy sheets, and a numbered map that says which pixel belongs to which muscle. `ui/components/BodyMap.kt` paints any set of muscles red on them, so two pictures cover every split and all 26 targets.
 
 ## The Helm Soldier
 

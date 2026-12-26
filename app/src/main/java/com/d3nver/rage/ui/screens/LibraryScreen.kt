@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -55,11 +54,15 @@ import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Load
 import com.d3nver.rage.domain.Muscle
 import com.d3nver.rage.domain.Science
+import com.d3nver.rage.domain.SoldierLook
 import com.d3nver.rage.domain.Splits
 import com.d3nver.rage.domain.Training
 import com.d3nver.rage.ui.MainViewModel
 import com.d3nver.rage.ui.components.IntensityScale
 import com.d3nver.rage.ui.components.Backdrop
+import com.d3nver.rage.ui.components.BodyMap
+import com.d3nver.rage.ui.components.MuscleBadge
+import com.d3nver.rage.ui.components.StatusShade
 import com.d3nver.rage.ui.components.RageButton
 import com.d3nver.rage.ui.components.RageChip
 import com.d3nver.rage.ui.components.Scene
@@ -67,7 +70,7 @@ import com.d3nver.rage.ui.components.SceneTitle
 import com.d3nver.rage.ui.components.SectionTitle
 import com.d3nver.rage.ui.components.oneDecimal
 import com.d3nver.rage.ui.lottie.LottieIcon
-import com.d3nver.rage.ui.lottie.MuscleMap
+import com.d3nver.rage.ui.soldier.SoldierPose
 import com.d3nver.rage.ui.lottie.RageIcon
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
@@ -99,7 +102,7 @@ fun LibraryScreen(
     if (open != null) {
         BackHandler { onOpenSplit(null) }
         val lifts by vm.lifts.collectAsStateWithLifecycle()
-        SplitPage(open, followed?.id == open.id, lifts, { onOpenSplit(null) }, vm::followSplit, onLogLift, onOpenSplit)
+        SplitPage(open, followed?.id == open.id, lifts, { onOpenSplit(null) }, vm::followSplit, onOpenSplit)
         return
     }
     val lifts by vm.lifts.collectAsStateWithLifecycle()
@@ -183,19 +186,18 @@ private fun SplitRow(s: Splits.Split, followed: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SplitPage(
     s: Splits.Split, followed: Boolean, lifts: List<LiftSet>,
-    onBack: () -> Unit, onFollow: (String?) -> Unit, onLogLift: (String) -> Unit, onOpen: (String) -> Unit,
+    onBack: () -> Unit, onFollow: (String?) -> Unit, onOpen: (String) -> Unit,
 ) {
     val tomorrow = remember { LocalDate.now().toEpochDay() + 1 } // what you cleared today shows right away
     val todayIndex = remember { LocalDate.now().dayOfWeek.ordinal }
     var picked by rememberSaveable(s.id) { mutableStateOf(if (s.week[todayIndex] != null) todayIndex else s.week.indexOfFirst { it != null }) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Scene(Backdrop.Spotlight, 232.dp) {
                 SceneTitle(s.name.uppercase(), s.tagline, onBack = onBack)
-                LottieIcon(
-                    RageIcon.forSplit(s.id), null, RageColors.Bone, size = 128.dp, plays = picked + 1,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 30.dp, bottom = 32.dp).size(118.dp),
-                )
+                // his feet stand on the dark floor of the scene
+                SoldierPose(SoldierLook.training(s), 172.dp, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
                 Row(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 42.dp), verticalAlignment = Alignment.Bottom) {
                     Text("${s.daysPerWeek}", style = RageType.Streak, color = RageColors.Bone)
                     Text(" days a week", style = RageType.CardTitle, color = RageColors.Bone, modifier = Modifier.padding(bottom = 10.dp))
@@ -205,7 +207,7 @@ private fun SplitPage(
         item {
             RageButton(
                 if (followed) "STOP FOLLOWING" else "FOLLOW THIS SPLIT", { onFollow(if (followed) null else s.id) },
-                Gutter.padding(top = 12.dp), iconRes = null,
+                Gutter, iconRes = null,
             )
         }
         item {
@@ -216,18 +218,18 @@ private fun SplitPage(
                         Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (on) RageColors.Blood else if (i == todayIndex) RageColors.Ember else RageColors.Void)
+                            .background(if (on) RageColors.Blood else RageColors.Void)
                             .clickable(onClickLabel = WeekNames[i]) { picked = i }
                             .padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         LottieIcon(if (d == null) RageIcon.Moon else RageIcon.Flame, if (d == null) "Rest" else d.name, if (d == null) RageColors.Ash else if (on) RageColors.Bone else RageColors.Rage, size = 26.dp)
-                        Text(WeekLetters[i], style = RageType.Nav, color = RageColors.Bone)
+                        Text(if (i == todayIndex) "Today" else WeekLetters[i], maxLines = 1, softWrap = false, style = RageType.Nav, color = RageColors.Bone)
                     }
                 }
             }
         }
-        item { DayPlan(WeekNames[picked], s.week[picked]?.let { Ladders.climb(it, lifts, tomorrow) }, onLogLift) }
+        item { DayPlan(WeekNames[picked], s.week[picked]?.let { Ladders.climb(it, lifts, tomorrow) }) }
         if (s.ladders.isNotEmpty()) {
             item {
                 Column(Gutter.padding(top = 26.dp, bottom = 4.dp)) {
@@ -271,6 +273,7 @@ private fun SplitPage(
             }
         }
     }
+    StatusShade(list)
 }
 
 /** Every step of one ladder: passed, where you are, still to come. */
@@ -297,51 +300,43 @@ private fun LadderRow(ladder: Ladders.Ladder, current: String) {
 }
 
 @Composable
-private fun DayPlan(weekday: String, day: Splits.Day?, onLogLift: (String) -> Unit) {
+private fun DayPlan(weekday: String, day: Splits.Day?) {
     Column(Modifier.padding(top = 18.dp)) {
         SectionTitle(if (day == null) "$weekday: rest" else "$weekday: ${day.name}", Gutter)
         if (day == null) {
             Text("Muscle is built while you recover. A walk is fine.", style = RageType.BodyM, color = RageColors.Ash, modifier = Gutter.padding(top = 4.dp))
             return@Column
         }
-        if (day.muscles.isNotEmpty()) MuscleStrip(day.muscles, 156)
+        if (day.muscles.isNotEmpty()) {
+            BodyMap(day.muscles, 300.dp, Gutter.padding(top = 14.dp))
+            Text(
+                day.muscles.joinToString { it.label.lowercase() }.replaceFirstChar(Char::uppercase),
+                style = RageType.BodyM, color = RageColors.Bone, textAlign = TextAlign.Center, modifier = Gutter.fillMaxWidth().padding(top = 12.dp),
+            )
+        }
         if (day.exercises.isEmpty()) {
             Text("No sets to count. On the day, one button on Train marks it done.", style = RageType.BodyM, color = RageColors.Ash, modifier = Gutter.padding(top = 8.dp))
         } else {
+            val plan = Training.plan(day)
             Text(
-                Training.plan(day).let { p -> "${p.size} exercises, ${p.sumOf { it.sets }} sets. Tap one to log a set." },
-                style = RageType.BodyS, color = RageColors.Ash, modifier = Gutter.padding(top = 10.dp, bottom = 2.dp),
+                "${plan.size} exercises, ${plan.sumOf { it.sets }} sets",
+                style = RageType.H1, color = RageColors.Bone, modifier = Gutter.padding(top = 18.dp, bottom = 4.dp),
             )
-            day.exercises.forEach { name -> ExerciseRow(name, onLogLift) }
+            plan.forEach { MoveRow(it) }
         }
     }
 }
 
-/** The muscles of a day side by side, each pulsing on its own body. */
+/** What one exercise asks of you. Logging happens on Train, so nothing here can be tapped by accident. */
 @Composable
-fun MuscleStrip(muscles: List<Muscle>, height: Int) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-        muscles.forEach { m ->
-            Column(Modifier.width((height * 0.68f).dp).padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                MuscleMap(m, height.dp)
-                Text(m.label, style = RageType.BodyS, color = RageColors.Bone, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExerciseRow(name: String, onLogLift: (String) -> Unit) {
-    val e = Exercises.find(name)
-    Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Log a set") { onLogLift(name) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun MoveRow(m: Training.Move) {
+    val e = m.exercise
+    Row(Gutter.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Exercises.title(m.name), style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (e != null) Text(e.primary.label + if (e.isolation) ", isolation" else "", style = RageType.BodyS, color = RageColors.Ash)
         }
-        Icon(painterResource(R.drawable.ic_plus), null, tint = RageColors.Neon, modifier = Modifier.size(20.dp))
+        Text("${m.sets} sets of ${m.reps}${if (m.timed) " s" else ""}", style = RageType.BodyM, color = RageColors.Bone)
     }
 }
 
@@ -370,7 +365,7 @@ private fun LazyListScope.muscleGrid(
                             .padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        MuscleMap(m, 166.dp)
+                        MuscleBadge(m, 104.dp)
                         Text(m.label, style = RageType.Label, color = RageColors.Bone, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
                         if (m.parent == null) {
                             val sets = week[m] ?: 0.0

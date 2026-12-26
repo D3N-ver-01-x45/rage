@@ -50,6 +50,7 @@ import com.d3nver.rage.ui.components.LongDate
 import com.d3nver.rage.ui.components.RageButton
 import com.d3nver.rage.ui.components.Scene
 import com.d3nver.rage.ui.components.SceneTitle
+import com.d3nver.rage.ui.components.StatusShade
 import com.d3nver.rage.ui.components.Shield
 import com.d3nver.rage.ui.components.SpeechBubble
 import com.d3nver.rage.ui.components.TextLink
@@ -164,6 +165,7 @@ fun HomeScreen(
         // he just told you to rest, so the coach doesn't send you to train
         if (state != HomeState.REST_BAD_DAY) advice?.firstOrNull()?.let { a -> item { CoachStrip(a, { onCoach(a) }) } }
     }
+    StatusShade(list)
 }
 
 @Composable

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +60,7 @@ import com.d3nver.rage.ui.components.ProgressChart
 import com.d3nver.rage.ui.components.RageChip
 import com.d3nver.rage.ui.components.Scene
 import com.d3nver.rage.ui.components.SceneTitle
+import com.d3nver.rage.ui.components.StatusShade
 import com.d3nver.rage.ui.components.SectionTitle
 import com.d3nver.rage.ui.components.ShortDate
 import com.d3nver.rage.ui.components.Stat
@@ -128,7 +130,8 @@ fun ProgressScreen(vm: MainViewModel) {
     val entries = remember(lifts, workouts, history, selected) { log(lifts, workouts, if (history == History.Lift) selected else null) }
     val gutter = Modifier.padding(horizontal = 16.dp)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Scene(Backdrop.Tools, 124.dp, menu = true) { SceneTitle("PROGRESS", "Am I getting stronger?") } }
         item {
             Column(gutter, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -203,6 +206,8 @@ fun ProgressScreen(vm: MainViewModel) {
             }
         }
     }
+
+    StatusShade(list)
 
     setToDelete?.let { s -> ConfirmDeleteDialog("${Exercises.title(s.lift)} ${s.describe()}", { setToDelete = null }) { vm.deleteLift(s) } }
     sessionToDelete?.let { w ->

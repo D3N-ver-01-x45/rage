@@ -15,6 +15,15 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -74,6 +83,14 @@ fun Scene(backdrop: Backdrop, height: Dp, modifier: Modifier = Modifier, menu: B
             }
         }
     }
+}
+
+/** Goes behind the clock once the page has scrolled, so text never runs into it. */
+@Composable
+fun StatusShade(list: LazyListState) {
+    val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 24 } }
+    val alpha by animateFloatAsState(if (scrolled) 0.94f else 0f, label = "statusShade")
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).graphicsLayer { this.alpha = alpha }.background(RageColors.Void))
 }
 
 /** Page name in the stamped font with a line under it. [onBack] adds a back arrow. */

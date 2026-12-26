@@ -42,7 +42,7 @@ import com.d3nver.rage.ui.components.RageChip
 import com.d3nver.rage.ui.components.RageTextField
 import com.d3nver.rage.ui.components.oneDecimal
 import com.d3nver.rage.ui.components.toNumberOrNull
-import com.d3nver.rage.ui.lottie.MuscleMap
+import com.d3nver.rage.ui.components.MuscleBadge
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 import java.time.LocalDate
@@ -191,7 +191,7 @@ private fun RirPicker(rir: Int?, onPick: (Int?) -> Unit) {
 @Composable
 private fun TargetRow(e: Exercises.Exercise) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        MuscleMap(e.primary, 132.dp)
+        MuscleBadge(e.primary, 104.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(if (e.isolation) "Isolation" else "Compound", style = RageType.BodyS, color = RageColors.Ash)
             Text(e.primary.label, style = RageType.H1, color = RageColors.Bone)

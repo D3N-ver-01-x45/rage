@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +55,7 @@ import com.d3nver.rage.ui.components.RageDialog
 import com.d3nver.rage.ui.components.RageTextField
 import com.d3nver.rage.ui.components.Scene
 import com.d3nver.rage.ui.components.SceneTitle
+import com.d3nver.rage.ui.components.StatusShade
 import com.d3nver.rage.ui.components.TextLink
 import com.d3nver.rage.ui.lottie.LottieIcon
 import com.d3nver.rage.ui.lottie.RageIcon
@@ -85,7 +87,8 @@ fun TrainScreen(
     val noSets = planned != null && planned.exercises.isEmpty()
     val gutter = Modifier.padding(horizontal = 16.dp)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Scene(Backdrop.Track, 232.dp, menu = true) {
                 SceneTitle("TRAIN", split?.let { it.name + (it.numberOn(t.day)?.let { n -> ", day $n of ${it.daysPerWeek}" } ?: "") } ?: "No split picked yet")
@@ -136,6 +139,8 @@ fun TrainScreen(
             }
         }
     }
+
+    StatusShade(list)
 
     if (adding) AddExerciseDialog(lifts, t.list.map { it.move.name }, { adding = false }) { name -> adding = false; vm.addExercise(name); onSet(Training.move(name)) }
 }

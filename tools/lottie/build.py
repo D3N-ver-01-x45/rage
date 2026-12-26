@@ -155,70 +155,9 @@ def splits():
         icon(f"split_{name}", [shape(circle(x, y, 2), fill(BONE), p={0: (0, 0), 1 + 2 * i: (0, 0), 5 + 2 * i: (0, -2.4), 10 + 2 * i: (0, 0), 24: (0, 0)} if 10 + 2 * i < 24 else {0: (0, 0), 24: (0, 0)}) for i, (x, y) in enumerate(dots)])
 
 
-# ============================================================ target muscles
-# One body, front and back. Each file lights up one muscle group.
-
-BODY = ("M80 10C69 10 62 18 62 30C62 40 66 47 71 51V58L50 64C38 67 32 76 31 88L24 124L17 158C16 166 22 168 26 162L38 128L46 100"
-        "L51 132L46 168L48 214L50 262C50 268 45 272 46 276H66C68 272 66 266 67 260L74 214L80 176L86 214L93 260C94 266 92 272 94 276"
-        "H114C115 272 110 268 110 262L112 214L114 168L109 132L114 100L122 128L134 162C138 168 144 166 143 158L136 124L129 88"
-        "C128 76 122 67 110 64L89 58V51C94 47 98 40 98 30C98 18 91 10 80 10Z")
-# left half of each muscle; the right half is its mirror
-MUSCLES = {
-    "chest": ("front", "M78 72C66 68 56 72 53 82C52 92 60 98 70 97C76 96 78 92 78 88Z"),
-    "shoulders": ("front", "M53 66C42 68 36 76 36 88C40 90 46 88 49 84C52 78 54 72 53 66Z"),
-    "biceps": ("front", "M36 92C33 100 31 108 31 116C35 119 40 118 42 114C45 106 46 98 46 90Z"),
-    "forearms": ("front", "M29 120C26 130 23 142 22 152C25 155 28 154 30 150L39 122C36 124 32 123 29 120Z"),
-    "abs": ("front", "M78 102H68C64 108 64 122 66 138C69 146 74 152 78 154Z"),
-    "quads": ("front", "M55 146C50 164 50 190 55 208C60 214 68 212 71 206L77 172C74 160 64 150 55 146Z"),
-    "traps": ("back", "M78 54L72 60C66 64 60 66 56 68C64 72 72 80 78 96Z"),
-    "lats": ("back", "M56 78C54 92 55 108 60 124C66 126 74 118 78 104C74 90 66 80 56 78Z"),
-    "lower_back": ("back", "M78 110C74 120 68 128 62 130L63 140C68 142 74 142 78 140Z"),
-    "triceps": ("back", "M36 88C32 98 30 108 31 116C35 119 40 118 42 114C46 104 47 94 46 86Z"),
-    "glutes": ("back", "M78 146C66 142 54 146 52 158C51 170 58 178 68 177C74 176 78 172 78 166Z"),
-    "hamstrings": ("back", "M52 180C50 194 52 206 55 214C60 218 68 216 70 210L76 182C68 186 58 186 52 180Z"),
-    "calves": ("back", "M53 222C50 234 52 246 55 254C60 256 64 254 66 250C70 240 71 230 69 220C64 224 58 224 53 222Z"),
-}
-
-# parts of a muscle, for isolation work
-PARTS = {
-    "upper_chest": ("front", "M78 72C66 68 56 72 53 82C60 79 70 80 78 83Z"),
-    "lower_chest": ("front", "M52.5 86C53 93 60 98 70 97C76 96 78 92 78 87C70 91 60 91 52.5 86Z"),
-    "front_delts": ("front", "M53 66C49 67 46 69 44 72C46 77 47 82 46 87C48 86 49 85 49 84C52 78 54 72 53 66Z"),
-    "side_delts": ("front", "M47 67.5C40 70 36 78 36 88C39 89.5 42 89 45 87.5C46 82 45 76 43 72C44 70 45.5 69 47 67.5Z"),
-    "rear_delts": ("back", "M54 66C43 68 36 75 36 87C41 87 46 85 50 81C53 77 55 72 54 66Z"),
-    "triceps_long": ("back", "M41 88C40 98 39 108 38 117.5C40 117 41.5 116 42 114C46 104 47 94 46 86Z"),
-    "obliques": ("front", "M63 101C58 102 53 102 50 101C52 112 54 122 53 133C56 140 61 145 66 147C62 130 60 114 64 103Z"),
-    "mid_back": ("back", "M78 72C72 76 68 82 66 90C69 96 73 101 78 104Z"),
-    "adductors": ("front", "M66 152C70 158 76 164 79 172L75 202C71 190 66 170 66 152Z"),
-    "side_glutes": ("back", "M54 142C50 148 49 156 50 164C54 158 60 151 68 147C63 144 58 142 54 142Z"),
-    "shins": ("front", "M55 220C53 232 54 246 57 260H62C64 246 65 232 63 220Z"),
-    "soleus": ("back", "M54 244C53 252 55 260 57 266H64C66 260 68 252 68 243C64 249 58 249 54 244Z"),
-    "neck": ("front", "M72 51V60C74 63 77 64 79 64V53C77 53 74 52 72 51Z"),
-}
-
-
-def muscles():
-    for name, (side, d) in {**MUSCLES, **PARTS}.items():
-        an = Anim(f"muscle_{name}", 160, 288, 48)
-
-        def pair(text, *paint):
-            return [shape(path(text), *paint), shape(path(text), *paint, p=(160, 0), s=(-100, 100))]
-
-        an.layer("target", pair(d, fill(NEON)), o={0: 25, 24: 100, 48: 25})
-        an.layer("target_base", pair(d, fill(BLOOD)))
-        rest = []
-        for other, (s, od) in MUSCLES.items():
-            if s == side and other != name:
-                rest += pair(od, fill("#54403F"))
-        an.layer("others", rest)
-        an.layer("body", [shape(path(BODY), fill(SCAR), stroke(ASH, 2.5))])
-        an.save(OUT)
-
-
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     icons()
     splits()
-    muscles()
     files = sorted(os.listdir(OUT))
     print(len(files), "files,", sum(os.path.getsize(os.path.join(OUT, f)) for f in files) // 1024, "KB")
