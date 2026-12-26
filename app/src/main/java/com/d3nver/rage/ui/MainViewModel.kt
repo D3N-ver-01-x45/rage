@@ -1,7 +1,9 @@
 package com.d3nver.rage.ui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -57,7 +59,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /** One ViewModel for the whole app: it reads the encrypted database and saves what you log. */
-class MainViewModel(private val db: RageDatabase) : ViewModel() {
+class MainViewModel(private val db: RageDatabase, private val kept: SavedStateHandle = SavedStateHandle()) : ViewModel() {
 
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
@@ -66,13 +68,16 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
     /** Moves on when you open the app on a new day, even if it was never closed. */
     val today = _today.asStateFlow()
 
+    /** What [kept] remembers about today only. Yesterday's is worth nothing. */
+    private val sameDay = kept.get<Long>("day") == _today.value
+
     val workouts = db.workouts().all().state(emptyList())
     val lifts = db.lifts().all().state(emptyList())
     val weights = db.bodyWeight().all().state(emptyList())
     val profile = db.profile().get().state(null)
     val recentFoods = db.food().recent().state(emptyList())
 
-    private val _foodDay = MutableStateFlow(LocalDate.now())
+    private val _foodDay = MutableStateFlow(LocalDate.ofEpochDay(kept.get<Long>("foodDay")?.takeIf { sameDay } ?: _today.value))
     val foodDay = _foodDay.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -195,8 +200,9 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
     // ---------- the daily log ----------
 
     val rests = db.restDays().all().state(emptyList())
-    private val extras = MutableStateFlow<List<String>>(emptyList())
-    private val swapped = MutableStateFlow<Splits.Day?>(null)
+    private val extras = MutableStateFlow<List<String>>(kept.get<ArrayList<String>>("extras")?.takeIf { sameDay }.orEmpty())
+    /** The name of the day of your split you train instead, or null. */
+    private val swapped = MutableStateFlow(kept.get<String>("swapped")?.takeIf { sameDay })
 
     /** The day being trained: today, or yesterday when you are still going after midnight. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -208,14 +214,14 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         dayLog, db.splitPlan().followed(), db.lifts().all(), extras, swapped,
     ) { (day, log), plan, lifts, extras, swapped ->
         val split = Splits.find(plan?.splitId)
-        val planned = split?.days?.firstOrNull { it.name == log?.name } ?: swapped ?: split?.on(day)
+        val planned = split?.days?.firstOrNull { it.name == log?.name } ?: split?.days?.firstOrNull { it.name == swapped } ?: split?.on(day)
         Training.today(day, planned?.let { Ladders.climb(it, lifts, day) }, extras, lifts, log)
     }.flowOn(Dispatchers.Default).state(null)
 
     fun addExercise(name: String) { extras.value = (extras.value + name).distinctBy(Calc::liftKey) }
 
     /** Train another day of your split today. */
-    fun swapDay(day: Splits.Day?) { swapped.value = day }
+    fun swapDay(day: Splits.Day?) { swapped.value = day?.name }
 
     /**
      * Call whenever the app comes to the front: moves to the new day, closes a day you walked
@@ -245,7 +251,7 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         if (missing.isNotEmpty()) db.restDays().save(missing)
     }
 
-    /** The full-screen training pages. Kept here so locking the phone between sets doesn't lose your place. */
+    /** The full-screen training pages. Kept here so leaving the app between sets doesn't lose your place. */
     sealed interface Step {
         data class LogSet(val move: Training.Move) : Step
         data class SetSaved(val saved: Saved, val restUntil: Long) : Step
@@ -253,8 +259,8 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         data object BadDay : Step
     }
 
-    private val _step = MutableStateFlow<Step?>(null)
-    val step = _step.asStateFlow()
+    private val _step = MutableStateFlow<Step?>(Place.step(kept.get<ArrayList<String>>("step")))
+    val step: StateFlow<Step?> = _step.asStateFlow()
     fun show(step: Step?) { _step.value = step }
 
     /** What to show after a set is saved. */
@@ -355,11 +361,11 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
 
     // ---------- first setup ----------
 
-    /** Where you are in the setup questions. Kept here so locking the phone doesn't lose your answers. */
+    /** Where you are in the setup questions. Kept here so leaving the app doesn't lose your answers. */
     data class SetupState(val page: Setup.Page, val answers: Setup.Answers, val again: Boolean, val following: String?)
 
-    private val _setup = MutableStateFlow<SetupState?>(null)
-    val setup = _setup.asStateFlow()
+    private val _setup = MutableStateFlow<SetupState?>(Place.setup(kept.get<ArrayList<String>>("setup")))
+    val setup: StateFlow<SetupState?> = _setup.asStateFlow()
     fun setSetup(state: SetupState?) { _setup.value = state }
 
     /** True when nothing was ever saved, so the app should introduce itself. */
@@ -410,12 +416,23 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         _setup.value = null
     }
 
+    // last in the class, once everything above exists: write down where you are whenever it changes
+    init {
+        fun <T> Flow<T>.keep(name: String, text: (T) -> Any?) = viewModelScope.launch { collect { kept[name] = text(it) } }
+        _today.keep("day") { it }
+        _foodDay.keep("foodDay") { it.toEpochDay() }
+        extras.keep("extras") { ArrayList(it) }
+        swapped.keep("swapped") { it }
+        _step.keep("step") { Place.of(it) }
+        _setup.keep("setup") { Place.of(it) }
+    }
+
     companion object {
         /** The rest between sets on the timer. Our own pick, and you can skip it. */
         const val REST_MILLIS = 90_000L
 
         val Factory = viewModelFactory {
-            initializer { MainViewModel((this[APPLICATION_KEY] as RageApp).database) }
+            initializer { MainViewModel((this[APPLICATION_KEY] as RageApp).database, createSavedStateHandle()) }
         }
     }
 }

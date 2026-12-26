@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,7 @@ fun FoodScreen(
     val energy by vm.energy.collectAsStateWithLifecycle()
     val weights by vm.weights.collectAsStateWithLifecycle()
     val recent by vm.recentFoods.collectAsStateWithLifecycle()
-    var showAdd by remember { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<FoodEntry?>(null) }
     val undo = LocalUndo.current
     LaunchedEffect(openLog) { if (openLog) { showAdd = true; onLogOpened() } }
@@ -171,9 +172,9 @@ private fun Meter(value: String, left: String?, fraction: Float?) {
 
 @Composable
 private fun AddFoodDialog(onDismiss: () -> Unit, onSave: (String, Int, Int?) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var kcal by remember { mutableStateOf("") }
-    var protein by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var kcal by rememberSaveable { mutableStateOf("") }
+    var protein by rememberSaveable { mutableStateOf("") }
     val k = kcal.trim().toIntOrNull()
     val p = protein.trim().toIntOrNull()
     val valid = name.isNotBlank() && k != null && k in 0..20000 && (protein.isBlank() || p != null)

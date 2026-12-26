@@ -107,19 +107,19 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
     var libraryTab by rememberSaveable { mutableStateOf(LibraryTab.Splits) }
     var openSplit by rememberSaveable { mutableStateOf<String?>(null) }
     var coach by remember { mutableStateOf<Coach.Advice?>(null) } // what the coach is saying right now
-    var optionsOpen by remember { mutableStateOf(false) }
-    var asking by remember { mutableStateOf<Option?>(null) } // an option that asks something first
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf<Option?>(null) } // an option that asks something first
     var celebration by remember { mutableStateOf<Celebration?>(null) }
-    var menuOpen by remember { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
     // a log dialog the + menu asked for, picked up by the page that owns it
     var pending by remember { mutableStateOf<QuickAction?>(null) }
-    var logSet by remember { mutableStateOf<String?>(null) } // the long set form, opened on this lift
+    var logSet by rememberSaveable { mutableStateOf<String?>(null) } // the long set form, opened on this lift
     val step by vm.step.collectAsStateWithLifecycle()
-    // unlocking the phone brings you back here: a new day, a day you forgot to finish, rest shields
+    // coming back to the app: a new day, a day you forgot to finish, rest shields
     LifecycleResumeEffect(vm) { vm.refresh(); onPauseOrDispose { } }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val tour = remember { TourState() }
+    val tour = rememberSaveable(saver = TourState.Saver) { TourState() }
     val prefs = LocalContext.current.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
 
     // a new app asks its questions before anything else

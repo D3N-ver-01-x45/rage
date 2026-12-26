@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ fun TrainScreen(
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val split by vm.split.collectAsStateWithLifecycle()
     val t = vm.training.collectAsStateWithLifecycle().value ?: return
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
 
     val trained = remember(workouts, lifts) { Load.byDay(workouts, lifts).keys }
     val planned = split?.days?.firstOrNull { it.name == t.name }
@@ -213,7 +214,7 @@ private fun PickSplit(onOpen: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddExerciseDialog(lifts: List<LiftSet>, onList: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    var typed by remember { mutableStateOf("") }
+    var typed by rememberSaveable { mutableStateOf("") }
     val found = remember(typed) {
         if (typed.isBlank()) (lifts.asReversed().map { it.lift } + DefaultLifts + BodyweightMoves).distinct().filter { it !in onList }.take(8)
         else Exercises.suggest(typed, 8).map { it.name }

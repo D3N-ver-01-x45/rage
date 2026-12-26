@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +57,7 @@ fun BodyScreen(
     val weights by vm.weights.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val energy by vm.energy.collectAsStateWithLifecycle()
-    var showLog by remember { mutableStateOf(false) }
+    var showLog by rememberSaveable { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<BodyWeight?>(null) }
     val undo = LocalUndo.current
     LaunchedEffect(openLog) { if (openLog) { showLog = true; onLogOpened() } }
@@ -130,8 +131,8 @@ fun BodyScreen(
     }
 
     if (showLog) {
-        var kg by remember { mutableStateOf(latest?.kg?.oneDecimal() ?: "") }
-        var day by remember { mutableStateOf(LocalDate.now()) }
+        var kg by rememberSaveable { mutableStateOf(latest?.kg?.oneDecimal() ?: "") }
+        var day by rememberSaveable { mutableStateOf(LocalDate.now()) }
         val v = kg.toNumberOrNull()
         LogSheet(
             title = "Log weight",

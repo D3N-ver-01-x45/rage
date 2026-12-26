@@ -78,7 +78,7 @@ The soldier is cut out of hand-made 2D character sheets, 40 drawings of himself 
 
 ## Privacy
 
-- No account, no login form. The app opens with your fingerprint, face or phone PIN.
+- No account, no login, no lock. The app opens where you left it, also when Android closed it in the background.
 - The database is encrypted (Room + SQLCipher, AES-256). Its key is random and wrapped by the Android Keystore.
 - **No `INTERNET` permission**, so the app physically can't send anything anywhere.
 - No notifications. Backups and phone-to-phone transfer are switched off.
@@ -116,14 +116,14 @@ The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 
 ```
 app/src/main/java/com/d3nver/rage/
-├── MainActivity.kt        lock gate + screen holder
+├── MainActivity.kt        screen holder
 ├── RageApp.kt             opens the encrypted database
 ├── data/                  Room tables (Entities.kt), queries (Daos.kt), database
 ├── domain/                Training.kt (the daily list, targets, auto-RIR), Streak.kt, Xp.kt,
 │                          Calc.kt (Epley, Mifflin-St Jeor, heatmap), Badges.kt,
 │                          Load.kt (day score and color), Coach.kt, Science.kt, Splits.kt,
 │                          Exercises.kt, Muscle.kt, Intensity.kt, MascotBrain.kt
-├── security/              database key (DbKey.kt), fingerprint/PIN lock (AppLock.kt)
+├── security/              database key (DbKey.kt)
 └── ui/                    theme, shared components, the Lottie library, one file per screen
 ```
 

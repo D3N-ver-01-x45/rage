@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -71,7 +72,7 @@ val RageTourSteps = listOf(
     TourStep("fab", "Log anything", "Your first set starts the day. No work, no mark. Food and weight are in here too."),
     TourStep("menu", "Everything else", "Your level and how much it asks of a day. A bad day, a run, your medals and other extras live here too."),
     TourStep("nav", "Your pages", "Train holds today's list. Progress shows if you are getting stronger. Tools has food, training plans and your body."),
-    TourStep(null, "Locked down", "Rage locks itself the moment you leave the app. Your fingerprint or PIN opens it again. Nothing ever leaves this phone."),
+    TourStep(null, "Yours alone", "No account and no internet. Everything you log stays on this phone."),
 )
 
 private val tourMoods = listOf(Mood.FLEX, Mood.PR, Mood.EAT, Mood.LIFT, Mood.POINT, Mood.IDLE, Mood.GUARD)
@@ -81,6 +82,10 @@ class TourState {
     val targets = mutableStateMapOf<String, Rect>()
     var step by mutableStateOf(-1)          // -1 = tour not running
     val running get() = step >= 0
+
+    companion object {
+        val Saver = Saver<TourState, Int>({ it.step }, { TourState().apply { step = it } })
+    }
 }
 
 val LocalTour = staticCompositionLocalOf { TourState() }

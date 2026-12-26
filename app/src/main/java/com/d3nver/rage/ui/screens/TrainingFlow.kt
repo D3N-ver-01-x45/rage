@@ -148,7 +148,7 @@ private fun SetLogScreen(vm: MainViewModel, move: Training.Move) {
     var picked by rememberSaveable(move) { mutableStateOf<Int?>(null) }
     var failed by rememberSaveable(move) { mutableStateOf(false) }
     var saving by remember(move) { mutableStateOf(false) }
-    var typing by remember { mutableStateOf(false) }
+    var typing by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -266,7 +266,7 @@ private fun SetLogScreen(vm: MainViewModel, move: Training.Move) {
     }
 
     if (typing) {
-        var text by remember { mutableStateOf(if (weight > 0) weight.kg() else "") }
+        var text by rememberSaveable { mutableStateOf(if (weight > 0) weight.kg() else "") }
         val v = text.toNumberOrNull()
         RageDialog("Weight", { typing = false }, "SET", v != null && v in 0.0..999.0, { weight = v!!; typing = false }) {
             RageTextField(text, { text = it }, if (exercise?.bodyweight == true) "Added weight" else "Weight", numeric = true, suffix = "kg")

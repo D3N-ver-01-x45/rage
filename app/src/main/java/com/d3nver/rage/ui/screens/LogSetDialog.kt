@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,13 +59,13 @@ fun LogSetDialog(
     onDismiss: () -> Unit,
     onSave: (LiftSet) -> Unit,
 ) {
-    var lift by remember { mutableStateOf(initial) }
-    var custom by remember { mutableStateOf("") }
-    var customBw by remember { mutableStateOf(false) }
-    var weight by remember { mutableStateOf("") }
-    var reps by remember { mutableStateOf("") }
-    var rir by remember { mutableStateOf<Int?>(null) }
-    var day by remember { mutableStateOf(LocalDate.now()) }
+    var lift by rememberSaveable { mutableStateOf(initial) }
+    var custom by rememberSaveable { mutableStateOf("") }
+    var customBw by rememberSaveable { mutableStateOf(false) }
+    var weight by rememberSaveable { mutableStateOf("") }
+    var reps by rememberSaveable { mutableStateOf("") }
+    var rir by rememberSaveable { mutableStateOf<Int?>(null) }
+    var day by rememberSaveable { mutableStateOf(LocalDate.now()) }
     val name = custom.trim().ifEmpty { lift }
     val bodyweight = if (custom.isNotBlank()) customBw || Calc.liftKey(name) in bodyweightKeys else Calc.liftKey(name) in bodyweightKeys
     val w = weight.toNumberOrNull()

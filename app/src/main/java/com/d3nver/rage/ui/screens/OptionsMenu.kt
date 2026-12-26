@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,7 +119,7 @@ private fun Item(icon: RageIcon, title: String, hint: String, onClick: () -> Uni
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActivityDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    var picked by remember { mutableStateOf<String?>(null) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
     RageDialog("What did you do?", onDismiss, "IT'S DONE", picked != null, { picked?.let(onPick) }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Run", "Ride", "Swim", "HIIT", "Mobility", "Other").forEach { type -> RageChip(type, type == picked) { picked = type } }
