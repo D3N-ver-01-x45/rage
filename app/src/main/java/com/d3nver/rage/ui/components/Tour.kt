@@ -65,15 +65,15 @@ import com.d3nver.rage.ui.theme.RageType
 data class TourStep(val target: String?, val title: String, val body: String)
 
 val RageTourSteps = listOf(
-    TourStep(null, "Rise up, soldier.", "I'm your Helm Soldier. Quick tour: 5 stops, about 20 seconds. Skip whenever you want."),
-    TourStep("hero", "Your streak", "Train any day and the chain grows. Miss two days and it resets. Don't let it."),
-    TourStep("heatmap", "Your war map", "Like GitHub: every set you log is a commit and fills in its day by itself. Yellow is a light day for you, orange a usual one, red is all out. A star marks a PR. Tap a square to see that day."),
-    TourStep("fab", "Log anything", "Tap + to log a set, a run or class, food or your weight. No check-in needed. Swipe any row left to delete it."),
-    TourStep("nav", "Your pages", "Train, Lifts and Food each have their own page with charts that grow as you log."),
+    TourStep(null, "Rise up, soldier.", "I'm your Helm Soldier. Quick tour: 4 stops, about 20 seconds. Skip whenever you want."),
+    TourStep("hero", "Trained days in a row", "Every day you train adds one. Rest days of your split get a shield and never break it. One bad day a week is covered too."),
+    TourStep("panel", "Today in numbers", "What you ate, what you burn, and how hard today was. 1.0x is your usual day. Yellow is light, red is all out."),
+    TourStep("fab", "Log anything", "Your first set starts the day. No work, no mark. Food, weight and runs are in here too."),
+    TourStep("nav", "Your pages", "Train holds today's list. Progress shows if you are getting stronger. Tools has food, the split library and your body."),
     TourStep(null, "Locked down", "Rage locks itself the moment you leave the app. Your fingerprint or PIN opens it again. Nothing ever leaves this phone."),
 )
 
-private val tourMoods = listOf(Mood.FLEX, Mood.IDLE, Mood.LIFT, Mood.POINT, Mood.RUN, Mood.GUARD)
+private val tourMoods = listOf(Mood.FLEX, Mood.PR, Mood.EAT, Mood.LIFT, Mood.IDLE, Mood.GUARD)
 
 /** Where each tour target sits on screen, filled in by Modifier.tourTarget. */
 class TourState {

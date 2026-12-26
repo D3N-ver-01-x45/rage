@@ -40,29 +40,18 @@ import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import com.d3nver.rage.R
 import com.d3nver.rage.domain.MascotBrain.Mood
 import com.d3nver.rage.domain.Muscle
+import com.d3nver.rage.domain.SoldierLook
+import com.d3nver.rage.ui.soldier.SoldierPose
 
 /*
  * The Rage Lottie library: every animation the app can play, by name.
  * The files live in res/raw and are drawn by tools/lottie/build.py.
  */
 
-@RawRes
-fun Mood.raw(): Int = when (this) {
-    Mood.IDLE -> R.raw.mascot_idle
-    Mood.FLEX -> R.raw.mascot_flex
-    Mood.PR -> R.raw.mascot_pr
-    Mood.LIFT -> R.raw.mascot_lift
-    Mood.RUN -> R.raw.mascot_run
-    Mood.EAT -> R.raw.mascot_eat
-    Mood.REST -> R.raw.mascot_rest
-    Mood.LOW -> R.raw.mascot_low
-    Mood.POINT -> R.raw.mascot_point
-    Mood.MEDAL -> R.raw.mascot_medal
-    Mood.GUARD -> R.raw.mascot_guard
-}
-
 enum class RageIcon(@param:RawRes val raw: Int) {
     Home(R.raw.icon_home),
+    Progress(R.raw.icon_progress),
+    Tools(R.raw.icon_tools),
     Train(R.raw.icon_train),
     Lifts(R.raw.icon_lifts),
     Food(R.raw.icon_food),
@@ -177,7 +166,7 @@ private fun LoopingLottie(@RawRes raw: Int, modifier: Modifier) {
     LottieAnimation(shown, { progress }, modifier)
 }
 
-/** The Helm Soldier. Gives a small hop each time [mood] changes. */
+/** The Helm Soldier in one of his moods, played from the character sheets. Gives a small hop each time [mood] changes. */
 @Composable
 fun Mascot(mood: Mood, height: Dp, modifier: Modifier = Modifier) {
     val hop = remember { Animatable(1f) }
@@ -188,11 +177,9 @@ fun Mascot(mood: Mood, height: Dp, modifier: Modifier = Modifier) {
         hop.snapTo(0.9f)
         hop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
     }
-    LoopingLottie(
-        mood.raw(),
+    SoldierPose(
+        SoldierLook.drawing(mood), height,
         modifier
-            .height(height)
-            .aspectRatio(400f / 500f)
             .graphicsLayer {
                 scaleY = hop.value
                 transformOrigin = TransformOrigin(0.5f, 0.95f) // squashes toward its feet

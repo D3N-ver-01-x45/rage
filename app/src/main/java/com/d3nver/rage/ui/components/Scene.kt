@@ -39,7 +39,7 @@ import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
 /** The painted backdrops the mascot stands in, one look per page. */
-enum class Backdrop { Battle, Track, Spotlight, Mess, Quarters }
+enum class Backdrop { Battle, Track, Spotlight, Quarters, Tools }
 
 /**
  * The full-width picture at the top of a page. It reaches up behind the status
@@ -53,8 +53,8 @@ fun Scene(backdrop: Backdrop, height: Dp, modifier: Modifier = Modifier, content
                 Backdrop.Battle -> { strokes(RageColors.Blood, RageColors.Maroon, RageColors.Rage); ground() }
                 Backdrop.Track -> track()
                 Backdrop.Spotlight -> spotlight()
-                Backdrop.Mess -> strokes(RageColors.Maroon, RageColors.MaroonDeep, RageColors.Blood)
                 Backdrop.Quarters -> { strokes(RageColors.MaroonDeep, RageColors.Maroon, RageColors.Blood); ground() }
+                Backdrop.Tools -> { strokes(RageColors.Maroon, RageColors.MaroonDeep, RageColors.Blood); ground(20.dp) }
             }
         }
         // a scene has a fixed height, so very large system fonts are capped inside it
@@ -123,9 +123,9 @@ private fun DrawScope.strokes(base: Color, wide: Color, narrow: Color) {
     poly(narrow, 0.61f to 1f, 1f to 0.47f, 1f to 0.75f, 0.8f to 1f)
 }
 
-private fun DrawScope.ground() {
+private fun DrawScope.ground(height: Dp = 48.dp) {
     val w = size.width
-    val top = size.height - 48.dp.toPx()
+    val top = size.height - height.toPx()
     val path = Path().apply {
         moveTo(0f, top + 10.dp.toPx())
         quadraticTo(w * 0.29f, top - 14.dp.toPx(), w * 0.56f, top)

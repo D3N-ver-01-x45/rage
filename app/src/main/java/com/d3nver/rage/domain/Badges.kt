@@ -33,10 +33,11 @@ object Badges {
         weights: List<BodyWeight>,
         foodDays: Int,
         weeklyGoal: Int,
+        shields: Set<Long> = emptySet(),
     ): List<Badge> {
         val levels = Calc.activityLevels(workouts, lifts)
         val trainingDays = levels.keys
-        val bestStreak = Calc.bestStreak(trainingDays)
+        val bestStreak = Streak.best(trainingDays, shields)
         val prCount = Calc.prSetIds(lifts).size
         val sessions = trainingDays.size
         val beast = levels.count { it.value == 4 }
@@ -50,7 +51,7 @@ object Badges {
 
         return listOf(
             Badge("first_blood", "First Blood", "Log anything. Day one is on the board.", Kind.SESSIONS, sessions, 1),
-            Badge("ignition", "Ignition", "Train 3 days in a row.", Kind.STREAK, bestStreak, 3),
+            Badge("ignition", "Ignition", "Train 3 days in a row. Rest shields don't break it.", Kind.STREAK, bestStreak, 3),
             Badge("iron_chain", "Iron Chain", "Train 7 days in a row.", Kind.STREAK, bestStreak, 7),
             Badge("unbroken", "Unbroken", "Train 30 days in a row.", Kind.STREAK, bestStreak, 30),
             Badge("full_week", "Full Week", "Train on as many days as your weekly goal.", Kind.STREAK, goalWeeks, 1),

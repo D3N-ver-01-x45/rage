@@ -29,14 +29,6 @@ class CalcTest {
         assertEquals(1320.25, Calc.bmr(Calc.Sex.FEMALE, 60.0, 165.0, 30), 0.001)
     }
 
-    @Test fun streak_countsFromYesterdayIfNoSessionToday() {
-        val days = setOf(10L, 9L, 8L, 5L)
-        assertEquals(3, Calc.currentStreak(days, 11L))
-        assertEquals(3, Calc.currentStreak(days, 10L))
-        assertEquals(0, Calc.currentStreak(days, 12L))
-        assertEquals(3, Calc.bestStreak(days))
-    }
-
     @Test fun prDetection_onlyBeatsCount() {
         val sets = listOf(
             LiftSet(1, 1, "Squat", 100.0, 5),
@@ -91,7 +83,7 @@ class ContributionTest {
         org.junit.Assert.assertEquals(setOf(10L, 11L), levels.keys)
         org.junit.Assert.assertEquals(3, levels[10])
         org.junit.Assert.assertEquals(1, levels[11])
-        org.junit.Assert.assertEquals(2, Calc.currentStreak(levels.keys, 11))
+        org.junit.Assert.assertEquals(2, Streak.current(levels.keys, emptySet(), 11))
     }
 
     @Test fun weeklyMinutes_groupsMondayToSunday() {

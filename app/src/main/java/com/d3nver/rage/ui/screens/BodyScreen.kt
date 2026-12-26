@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,16 +31,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.data.BodyWeight
 import com.d3nver.rage.data.Profile
+import com.d3nver.rage.domain.BodyType
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.ui.MainViewModel
 import com.d3nver.rage.domain.MascotBrain.Mood
-import com.d3nver.rage.ui.components.Backdrop
 import com.d3nver.rage.ui.components.ConfirmDeleteDialog
 import com.d3nver.rage.ui.components.LogRow
 import com.d3nver.rage.ui.components.LogSheet
-import com.d3nver.rage.ui.components.Scene
-import com.d3nver.rage.ui.components.SceneTitle
-import com.d3nver.rage.ui.lottie.Mascot
 import com.d3nver.rage.ui.components.EmptyNote
 import com.d3nver.rage.ui.components.RageButton
 import com.d3nver.rage.ui.components.RageChip
@@ -60,13 +56,14 @@ import java.time.LocalDate
 @Composable
 fun BodyScreen(
     vm: MainViewModel,
-    onBack: () -> Unit,
+    header: @Composable () -> Unit,
     onReplayTour: () -> Unit = {},
     openLog: Boolean = false,
     onLogOpened: () -> Unit = {},
 ) {
     val weights by vm.weights.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val pick by vm.soldierPick.collectAsStateWithLifecycle()
     val target by vm.kcalTarget.collectAsStateWithLifecycle()
     var showLog by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<BodyWeight?>(null) }
@@ -107,10 +104,10 @@ fun BodyScreen(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Scene(Backdrop.Quarters, 268.dp) {
-                SceneTitle("BODY", "Weight and profile", onBack = onBack)
-                Mascot(if (latest == null) Mood.POINT else Mood.IDLE, 236.dp, Modifier.align(Alignment.BottomEnd).offset(y = (-4).dp))
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 58.dp)) {
+            header()
+        }
+        item {
+                Column(gutter.padding(top = 12.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             latest?.let { countUp(it.kg).oneDecimal() } ?: "0",
@@ -130,7 +127,6 @@ fun BodyScreen(
                         style = RageType.Label, color = RageColors.Bone,
                     )
                 }
-            }
         }
         item { RageButton("LOG WEIGHT", { showLog = true }, gutter.padding(top = 4.dp)) }
         item {
@@ -168,6 +164,17 @@ fun BodyScreen(
                     )
                     saved = true
                 })
+            }
+        }
+        item {
+            Column(gutter.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle("Your soldier")
+                Text("Pick the body you started from. From there he changes with what you log.", style = RageType.BodyS, color = RageColors.Ash)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BodyType.entries.forEach { t ->
+                        RageChip(t.label, pick.soldier?.bodyType == t.name) { vm.pickBody(t, heightN ?: profile?.heightCm, null) }
+                    }
+                }
             }
         }
         item {

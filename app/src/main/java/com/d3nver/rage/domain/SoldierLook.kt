@@ -49,6 +49,42 @@ object SoldierLook {
         Reaction.WING_UNLOCK -> 43
     }
 
+    /** The drawing for each mood, for pages that show a moment instead of your own body. */
+    fun drawing(mood: MascotBrain.Mood): Int = when (mood) {
+        MascotBrain.Mood.IDLE -> 3
+        MascotBrain.Mood.FLEX -> 19
+        MascotBrain.Mood.PR -> 8
+        MascotBrain.Mood.LIFT -> 7
+        MascotBrain.Mood.RUN -> 13
+        MascotBrain.Mood.EAT -> 5
+        MascotBrain.Mood.REST -> 11
+        MascotBrain.Mood.LOW -> 12
+        MascotBrain.Mood.POINT -> 2
+        MascotBrain.Mood.MEDAL -> 16
+        MascotBrain.Mood.GUARD -> 23
+    }
+
+    /** The drawing on Home, or null to show your own body. */
+    fun drawing(state: HomeState): Int? = when (state) {
+        HomeState.DONE -> 14
+        HomeState.REST_PLANNED -> 11
+        HomeState.REST_BAD_DAY -> 12
+        HomeState.WEEK_OFF -> WEAK
+        HomeState.TRAINING -> 7
+        HomeState.NEW, HomeState.FREE, HomeState.READY -> null
+    }
+
+    /** What he does while you log this lift. */
+    fun training(lift: String): Int {
+        val e = Exercises.find(lift) ?: return 7
+        return when {
+            e.name == "Pull-ups" || e.name == "Chin-ups" -> 41
+            e.name.endsWith("Row") && !e.name.startsWith("Upright") -> 42
+            e.name.endsWith("Curl") && e.primary == Muscle.Biceps -> 19
+            else -> 7
+        }
+    }
+
     /** These drawings already come with wings of their own. */
     fun hasOwnWings(drawing: Int): Boolean = drawing in 43..48
 

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,11 +50,12 @@ import com.d3nver.rage.R
 import com.d3nver.rage.domain.Exercises
 import com.d3nver.rage.domain.Intensity
 import com.d3nver.rage.domain.Load
-import com.d3nver.rage.domain.MascotBrain.Mood
 import com.d3nver.rage.domain.Muscle
 import com.d3nver.rage.domain.Science
 import com.d3nver.rage.domain.Splits
+import com.d3nver.rage.domain.Training
 import com.d3nver.rage.ui.MainViewModel
+import com.d3nver.rage.ui.components.IntensityMatrix
 import com.d3nver.rage.ui.components.Backdrop
 import com.d3nver.rage.ui.components.RageButton
 import com.d3nver.rage.ui.components.RageChip
@@ -64,17 +64,16 @@ import com.d3nver.rage.ui.components.SceneTitle
 import com.d3nver.rage.ui.components.SectionTitle
 import com.d3nver.rage.ui.components.oneDecimal
 import com.d3nver.rage.ui.lottie.LottieIcon
-import com.d3nver.rage.ui.lottie.Mascot
 import com.d3nver.rage.ui.lottie.MuscleMap
 import com.d3nver.rage.ui.lottie.RageIcon
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 import java.time.LocalDate
 
-enum class LibraryTab(val label: String, val mood: Mood) {
-    Splits("Splits", Mood.POINT),
-    Muscles("Muscles", Mood.FLEX),
-    Science("Science", Mood.GUARD),
+enum class LibraryTab(val label: String) {
+    Splits("Splits"),
+    Muscles("Muscles"),
+    Science("Science"),
 }
 
 private val WeekLetters = listOf("M", "T", "W", "T", "F", "S", "S")
@@ -89,8 +88,8 @@ fun LibraryScreen(
     onTab: (LibraryTab) -> Unit,
     openSplit: String?,
     onOpenSplit: (String?) -> Unit,
-    onBack: () -> Unit,
     onLogLift: (String) -> Unit,
+    header: @Composable () -> Unit,
 ) {
     val followed by vm.split.collectAsStateWithLifecycle()
     val open = Splits.find(openSplit)
@@ -108,10 +107,7 @@ fun LibraryScreen(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Scene(Backdrop.Quarters, 212.dp) {
-                SceneTitle("LIBRARY", "Works without internet", onBack = onBack)
-                Mascot(tab.mood, 196.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = 2.dp))
-            }
+            header()
         }
         item {
             Row(Gutter.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,7 +247,7 @@ private fun DayPlan(weekday: String, day: Splits.Day?, onLogLift: (String) -> Un
             Text("Log this one as a session with the + button.", style = RageType.BodyM, color = RageColors.Ash, modifier = Gutter.padding(top = 8.dp))
         } else {
             Text(
-                "Tap an exercise to log a set. 2 to 4 hard sets each is a good start.",
+                Training.plan(day).let { p -> "${p.size} exercises, ${p.sumOf { it.sets }} sets. Tap one to log a set." },
                 style = RageType.BodyS, color = RageColors.Ash, modifier = Gutter.padding(top = 10.dp, bottom = 2.dp),
             )
             day.exercises.forEach { name -> ExerciseRow(name, onLogLift) }
@@ -363,30 +359,13 @@ private fun MuscleDetail(m: Muscle, onLogLift: (String) -> Unit) {
 /** The intensity matrix: how hard times how long, colored against your own usual day. */
 @Composable
 private fun DayColors(usual: Int) {
-    val minutes = listOf(15, 30, 45, 60, 90)
     Column(Gutter.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionTitle("Intensity matrix")
         Text(
             "How hard times how long gives a day its color. This grid is tuned to you, and it shifts as your usual day changes.",
             style = RageType.BodyM, color = RageColors.Bone, modifier = Modifier.padding(bottom = 6.dp),
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Spacer(Modifier.width(84.dp))
-            minutes.forEach { Text("$it min", style = RageType.BodyS, color = RageColors.Ash, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f)) }
-        }
-        Intensity.entries.reversed().forEach { i ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(i.label, style = RageType.Chip, color = RageColors.Bone, maxLines = 1, modifier = Modifier.width(84.dp))
-                minutes.forEach { m ->
-                    val load = (m * Load.effortOf(i.level)).toInt()
-                    val level = Load.level(load, usual).level
-                    Box(
-                        Modifier.weight(1f).height(44.dp).background(RageColors.Heat[level], RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("${(load.toDouble() / usual).oneDecimal()}x", style = RageType.Chip, color = RageColors.onHeat(level)) }
-                }
-            }
-        }
+        IntensityMatrix(usual)
         Text(
             "1.0x is your usual day from the last 4 weeks. Until you have ${Load.DAYS_TO_LEARN} training days in 4 weeks, Rage uses a starter value. " +
                 "Sets without a session count as ${Load.MINUTES_PER_SET} minutes each, and their effort comes from RIR: 0 left is 10, 1 left is 9, and so on.",

@@ -105,7 +105,7 @@ object Coach {
             "big_yesterday", if (d.learning) Orders.LIGHT else Orders.REST, Mood.REST,
             if (d.learning) "Go easy today, Spartan" else "Rest today, Spartan",
             "Yesterday was an extraordinary effort. Your strength can stay down for a day or two after that. " +
-                "Rest, or log an easy mobility session to keep the flame.",
+                "Rest, or keep it to an easy mobility session.",
             "Yesterday: ${size(d)}", Source.RECOVERY, urgent = true,
         )
     }
@@ -209,7 +209,9 @@ object Coach {
     private fun readyForMore(log: Log): Advice? = weighted(log).values.firstNotNullOfOrNull { all ->
         val (a, b) = all.takeLast(2).takeIf { it.size == 2 } ?: return@firstNotNullOfOrNull null
         val easy = listOf(a, b).all { it.set.rir != null && it.set.rir >= 2 }
-        if (!easy || a.set.weightKg != b.set.weightKg || b.set.reps < a.set.reps || b.day < log.today - 14) return@firstNotNullOfOrNull null
+        // stopping short of the target is not a reason to add weight, whatever was left in the tank
+        val short = listOf(a, b).any { it.set.target != null && it.set.reps < it.set.target }
+        if (!easy || short || a.set.weightKg != b.set.weightKg || b.set.reps < a.set.reps || b.day < log.today - 14) return@firstNotNullOfOrNull null
         val next = nextWeight(b.set.weightKg)
         Advice(
             "ready_for_more", Orders.GO, Mood.LIFT, "Time to add: ${b.set.lift}",
@@ -310,7 +312,7 @@ object Coach {
         return when {
             log.split != null && day == null -> Advice(
                 "split_rest", Orders.LIGHT, Mood.REST, "Rest day on your plan",
-                "${log.split.name} has no training today. An easy walk or mobility session keeps the flame.",
+                "${log.split.name} has no training today. Your streak is safe, so recover.",
                 "Your plan for today: rest.", Source.SPLITS,
             )
             day != null -> Advice(

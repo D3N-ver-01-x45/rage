@@ -24,6 +24,9 @@ object Splits {
         /** The different days, in the order they come. */
         val days: List<Day> get() = week.filterNotNull().distinct()
         fun on(epochDay: Long): Day? = week[LocalDate.ofEpochDay(epochDay).dayOfWeek.ordinal]
+        /** Which training day of the week it is, from 1, or null on a rest day. */
+        fun numberOn(epochDay: Long): Int? =
+            on(epochDay)?.let { week.take(LocalDate.ofEpochDay(epochDay).dayOfWeek.ordinal + 1).count { d -> d != null } }
     }
 
     // ---------- days used by more than one split ----------

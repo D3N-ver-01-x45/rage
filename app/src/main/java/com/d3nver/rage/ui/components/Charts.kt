@@ -1,16 +1,11 @@
 package com.d3nver.rage.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.PathEffect
@@ -24,7 +19,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +41,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.d3nver.rage.domain.Calc
@@ -112,6 +106,12 @@ fun Heatmap(
                     }
                     drawRoundRect(color.copy(alpha = local), topLeft, Size(sz, sz), r)
                     if (d.future) drawRoundRect(RageColors.Scar.copy(alpha = local), topLeft, Size(sz, sz), r, style = Stroke(1.dp.toPx()))
+                    if (d.rest && local > 0.9f) {
+                        val half = sz * 0.3f
+                        translate(topLeft.x + sz / 2 - half, topLeft.y + sz / 2 - half) {
+                            drawPath(shieldPath(half * 2), RageColors.Ash.copy(alpha = 0.7f), style = Stroke(1.dp.toPx()))
+                        }
+                    }
                     if (d.pr && local > 0.9f) prStar(topLeft + Offset(sz / 2, sz / 2), sz)
                     val index = col * 7 + row
                     if (index == todayIndex && selectedDay == null) {
@@ -132,6 +132,8 @@ fun HeatLegend() {
         Text("Light", style = RageType.Caption, color = RageColors.Ash)
         RageColors.Heat.drop(1).forEach { Swatch(it) }
         Text("All out", style = RageType.Caption, color = RageColors.Ash)
+        Shield(12.dp, RageColors.Ash, null, Modifier.padding(start = 10.dp))
+        Text("Rest", style = RageType.Caption, color = RageColors.Ash)
         Canvas(Modifier.padding(start = 10.dp).size(14.dp)) { prStar(center, size.width) }
         Text("PR day", style = RageType.Caption, color = RageColors.Ash)
     }
@@ -217,44 +219,6 @@ fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) 
                 val d = LocalDate.ofEpochDay(first + ((last - first) * f).toLong())
                 Text(d.format(ShortDate), style = RageType.Caption, color = RageColors.Ash)
             }
-        }
-    }
-}
-
-/**
- * Big calorie ring around the mascot: fills clockwise to your target,
- * turns neon red if you go over. The number counts up.
- */
-@Composable
-fun CalorieRing(eaten: Int, target: Int?, diameter: Dp, modifier: Modifier = Modifier, mascot: @Composable BoxScope.() -> Unit) {
-    val frac = if (target != null && target > 0) eaten.toFloat() / target else 0f
-    val sweep by animateFloatAsState(
-        frac.coerceIn(0f, 1f),
-        tween(900, easing = FastOutSlowInEasing),
-        label = "ring",
-    )
-    val over = target != null && eaten > target
-    val ringColor by animateColorAsState(if (over) RageColors.Neon else RageColors.Amber, label = "ringColor")
-    val shown = countUp(eaten)
-    Box(modifier.size(diameter)) {
-        Canvas(Modifier.matchParentSize()) {
-            val stroke = 24.dp.toPx()
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            val tl = Offset(stroke / 2, stroke / 2)
-            drawCircle(RageColors.Void, size.minDimension / 2 - stroke / 2)
-            drawArc(RageColors.Ember, -90f, 360f, false, tl, arcSize, style = Stroke(stroke))
-            if (sweep > 0f) drawArc(ringColor, -90f, 360f * sweep, false, tl, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-        }
-        mascot()
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = diameter * 0.12f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(shown.grouped(), style = RageType.NumberXL.copy(fontSize = 32.sp), color = RageColors.Bone)
-            Text(
-                if (target != null) "of ${target.grouped()} kcal" else "kcal",
-                style = RageType.BodyS, color = RageColors.Bone,
-            )
         }
     }
 }

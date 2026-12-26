@@ -2,17 +2,26 @@
 
 A private, offline fitness tracker for Android, written in Kotlin with Jetpack Compose.
 
-A Helm Soldier mascot lives on every page and reacts to what you log.
+Your training log works like a game: a Helm Soldier trains with you, every set earns XP, and only real work marks the day.
 
-<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/lifts.png" width="150" alt="Lifts"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/pr.png" width="150" alt="New PR"> <img src="docs/screenshots/coach.png" width="150" alt="Coach"> <img src="docs/screenshots/splits.png" width="150" alt="Splits"> <img src="docs/screenshots/muscles.png" width="150" alt="Muscles"></p>
+<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/log.png" width="150" alt="Log a set"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/saved.png" width="150" alt="Set saved"> <img src="docs/screenshots/progress.png" width="150" alt="Progress"> <img src="docs/screenshots/splits.png" width="150" alt="Splits"> <img src="docs/screenshots/muscles.png" width="150" alt="Muscles"></p>
 <sub>Screens show made-up sample data.</sub>
 
-- **Home**: your day streak, this week as seven flames, a training heatmap colored from light yellow to deep red by how the day compares with your own usual day, the coach, and your medal wall
-- **Train**: log sessions (type, minutes, intensity Easy → Beast) and see your minutes per week
-- **Library**: 14 training splits, 26 muscles with isolation and compound exercises, the intensity matrix and the studies behind it all
-- **Lifts**: log sets with optional RIR (reps in reserve), see estimated 1RM (Epley: `w × (1 + reps/30)`), NEW PR badges and a trend chart
-- **Food**: calorie log with a daily target from Mifflin-St Jeor × activity level ± goal
-- **Body**: body weight log with a trend chart, plus your profile
+- **Home**: your streak, your level, calories eaten against what you burn (TDEE), how hard today was, and one button for what comes next
+- **Train**: today's list from the split you follow, with sets and reps for every exercise. Swap the day or add your own
+- **Log a set**: start at the target, take off the reps you missed, save. Then a 90 second rest timer and the next set
+- **Progress**: a calendar colored from light yellow to deep red, how often you train each part, a chart per lift (estimated 1RM, Epley: `w × (1 + reps/30)`), the full history and your medals
+- **Tools**: Food (Mifflin-St Jeor × activity level ± goal), the Library (14 splits, 26 muscles, the intensity matrix and the studies) and Body
+
+## The rules of the log
+
+- **No work, no mark.** Opening the app does nothing. Your first set starts the day.
+- **RIR fills itself in.** Target 10 and you stopped at 8: 2 reps in reserve. Reach the target and it asks, because only you know. "Hit failure" makes it 0, and stopping short of the target is never a reason for the coach to add weight.
+- **Forgot to finish?** After 90 minutes without a set, the day closes itself at your last set.
+- **Rest doesn't break the streak.** Planned rest days of your split get a shield, and so does one bad day a week. A shield adds nothing, it only keeps the streak alive.
+- **XP**: 10 a set, 2 a minute for runs and classes, at most 150 a day so more and more is never the way to win. Resting never takes any away.
+
+Sets, reps, the rest timer and the XP numbers are this app's own simple picks, not a study's.
 
 ## How the coach works
 
@@ -22,13 +31,12 @@ A Helm Soldier mascot lives on every page and reacts to what you log.
 
 ## The Rage Lottie library
 
-Every moving picture in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
+Every moving icon and muscle in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
 
-- `mascot_*`: 11 moods of the Helm Soldier
-- `icon_*`: 32 icons, 14 of them for training splits, that move once when you tap them
+- `icon_*`: 34 icons, 14 of them for training splits, that move once when you tap them
 - `muscle_*`: 26 muscles on a front or back body: 13 groups and 13 isolation targets
 
-They are drawn by small Python scripts with no dependencies, so you can change a pose or add an icon in code:
+They are drawn by small Python scripts with no dependencies, so you can add an icon in code:
 
 ```bash
 python3 tools/lottie/build.py
@@ -48,7 +56,7 @@ The soldier is cut out of hand-made 2D character sheets, 40 drawings so far. Eac
 
 **Use your own PNG parts:** name them `soldier_head.png`, `soldier_body.png`, `soldier_belly.png`, `soldier_cape.png`, `soldier_arm_left.png`, `soldier_arm_right.png`, `soldier_leg_left.png`, `soldier_leg_right.png`, `soldier_wing_left.png` and `soldier_wing_right.png`, and put them in `app/src/main/res/drawable-nodpi/`. Turn on "PNG slots" in the playground to see them. A slot without a file shows a plain shape. Frames and joints are in `ui/soldier/SoldierParts.kt`.
 
-No page of the app shows this soldier yet: that comes next.
+**Where he stands:** always on the ground, never over text, and not on Tools or Progress, where the numbers need the room. On Home he shows your own body, or what kind of day it is.
 
 ## Privacy
 
@@ -93,7 +101,8 @@ app/src/main/java/com/d3nver/rage/
 ├── MainActivity.kt        lock gate + screen holder
 ├── RageApp.kt             opens the encrypted database
 ├── data/                  Room tables (Entities.kt), queries (Daos.kt), database
-├── domain/                Calc.kt (Epley, Mifflin-St Jeor, streaks, heatmap), Badges.kt,
+├── domain/                Training.kt (the daily list, targets, auto-RIR), Streak.kt, Xp.kt,
+│                          Calc.kt (Epley, Mifflin-St Jeor, heatmap), Badges.kt,
 │                          Load.kt (day score and color), Coach.kt, Science.kt, Splits.kt,
 │                          Exercises.kt, Muscle.kt, Intensity.kt, MascotBrain.kt
 ├── security/              database key (DbKey.kt), fingerprint/PIN lock (AppLock.kt)

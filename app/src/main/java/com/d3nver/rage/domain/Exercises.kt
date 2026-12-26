@@ -116,6 +116,13 @@ object Exercises {
         return byKey[key] ?: aliases[key]?.let { byKey[Calc.liftKey(it)] }
     }
 
+    /** The name to read on a page. Stored names stay as they are, so old sets keep matching. */
+    fun title(name: String): String = when (name) {
+        "OHP" -> "Overhead press"
+        "Bench" -> "Bench press"
+        else -> name
+    }
+
     /** Library names that match while you type, best matches first. */
     fun suggest(typed: String, limit: Int = 6): List<Exercise> {
         val words = Calc.liftKey(typed).split(' ', '-').filter { it.isNotEmpty() }
