@@ -94,25 +94,35 @@ object Calc {
 
     enum class Sex(val label: String) { MALE("Male"), FEMALE("Female") }
 
-    enum class ActivityLevel(val label: String, val factor: Double) {
-        SEDENTARY("Desk job, little exercise", 1.2),
-        LIGHT("Light: 1-3 sessions / week", 1.375),
-        MODERATE("Moderate: 3-5 sessions / week", 1.55),
-        VERY("Very active: 6-7 sessions / week", 1.725),
-        EXTRA("Athlete: 2x a day or physical job", 1.9),
+    enum class ActivityLevel(val label: String, val hint: String, val factor: Double) {
+        SEDENTARY("Mostly sitting", "Desk or school, little exercise", 1.2),
+        LIGHT("A bit active", "1 to 3 workouts a week", 1.375),
+        MODERATE("Active", "3 to 5 workouts a week", 1.55),
+        VERY("Very active", "6 or 7 workouts a week", 1.725),
+        EXTRA("Extremely active", "Twice a day, or a physical job", 1.9),
     }
 
-    enum class Goal(val label: String, val kcalDelta: Int) {
-        CUT("Cut (-500)", -500),
-        MAINTAIN("Maintain", 0),
-        BULK("Lean bulk (+300)", 300),
+    enum class Goal(val label: String, val hint: String, val kcalDelta: Int) {
+        CUT("Lose fat", "Eat a little less than you burn", -500),
+        MAINTAIN("Stay the same", "Eat what you burn", 0),
+        BULK("Build muscle", "Eat a little more than you burn", 300),
     }
+
+    /**
+     * Whether a fat loss target makes sense at all. Not for growing teens, and not for anyone
+     * under a BMI of 18.5, which is where the WHO calls a weight low.
+     */
+    fun canCut(age: Int, weightKg: Double, heightCm: Double): Boolean = age >= 18 && weightKg / (heightCm / 100).let { it * it } >= 18.5
 
     /** Basal metabolic rate in kcal/day. */
     fun bmr(sex: Sex, weightKg: Double, heightCm: Double, age: Int): Double {
         val base = 10 * weightKg + 6.25 * heightCm - 5 * age
         return if (sex == Sex.MALE) base + 5 else base - 161
     }
+
+    /** Calories you burn in a day (TDEE), before any goal is added. */
+    fun tdee(sex: Sex, weightKg: Double, heightCm: Double, age: Int, activity: ActivityLevel): Double =
+        bmr(sex, weightKg, heightCm, age) * activity.factor
 
     fun dailyTarget(
         sex: Sex,
@@ -121,45 +131,19 @@ object Calc {
         age: Int,
         activity: ActivityLevel,
         goal: Goal,
-    ): Int = (bmr(sex, weightKg, heightCm, age) * activity.factor + goal.kcalDelta).roundToInt()
-
-    // ---------- Streak + heatmap ----------
-
-    /**
-     * Days in a row with at least one session, counting back from today.
-     * If you haven't trained yet today, the streak still counts from yesterday.
-     */
-    fun currentStreak(trainingDays: Set<Long>, today: Long): Int {
-        var day = when {
-            today in trainingDays -> today
-            (today - 1) in trainingDays -> today - 1
-            else -> return 0
-        }
-        var count = 0
-        while (day in trainingDays) {
-            count++
-            day--
-        }
-        return count
+    ): Int {
+        val burned = tdee(sex, weightKg, heightCm, age, activity)
+        if (goal != Goal.CUT) return (burned + goal.kcalDelta).roundToInt()
+        if (!canCut(age, weightKg, heightCm)) return burned.roundToInt()
+        // the usual advice: no lower than this without a health professional
+        val floor = if (sex == Sex.MALE) 1500.0 else 1200.0
+        return maxOf(burned + goal.kcalDelta, minOf(burned, floor)).roundToInt()
     }
 
-    fun bestStreak(trainingDays: Set<Long>): Int {
-        var best = 0
-        var run = 0
-        var prev = Long.MIN_VALUE
-        for (d in trainingDays.sorted()) {
-            run = if (d == prev + 1) run + 1 else 1
-            best = maxOf(best, run)
-            prev = d
-        }
-        return best
-    }
+    // ---------- Days + heatmap ----------
 
-    /**
-     * Git-style contributions: anything you log on a day counts, no check-in needed.
-     * Each set is one contribution; a logged session (run, class, sport) counts 3.
-     */
-    fun contributions(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
+    /** For the badges, whose rules must not change: a set counts 1, a session 3. What the app shows is in [Contributions]. */
+    private fun badgePoints(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
         val out = HashMap<Long, Int>()
         lifts.forEach { out.merge(it.day, 1, Int::plus) }
         workouts.forEach { out.merge(it.day, 3, Int::plus) }
@@ -169,7 +153,7 @@ object Calc {
     /** For the badges, whose rules must not change: level 1..4 from the day's contributions, or the session intensity if that is higher. */
     fun activityLevels(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
         val maxIntensity = workouts.groupBy { it.day }.mapValues { (_, l) -> l.maxOf { it.intensity } }
-        return contributions(workouts, lifts).mapValues { (day, n) ->
+        return badgePoints(workouts, lifts).mapValues { (day, n) ->
             val byCount = when {
                 n >= 13 -> 4
                 n >= 8 -> 3
@@ -180,18 +164,22 @@ object Calc {
         }
     }
 
-    data class WeekMinutes(val monday: Long, val minutes: Int)
-
-    /** Session minutes per week (Monday to Sunday), oldest first. The last one is this week. */
-    fun weeklyMinutes(workouts: List<Workout>, today: LocalDate, weeks: Int): List<WeekMinutes> {
-        val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
-        return List(weeks) { i ->
-            val monday = thisMonday - 7L * (weeks - 1 - i)
-            WeekMinutes(monday, workouts.filter { it.day in monday..monday + 6 }.sumOf { it.minutes })
-        }
+    /** The five groups people plan their week by. */
+    enum class Region(val label: String, val muscles: Set<Muscle>) {
+        CHEST("Chest", setOf(Muscle.Chest)),
+        BACK("Back", setOf(Muscle.Lats, Muscle.MidBack, Muscle.Traps, Muscle.LowerBack)),
+        LEGS("Legs", setOf(Muscle.Quads, Muscle.Hamstrings, Muscle.Glutes, Muscle.Calves, Muscle.Adductors)),
+        SHOULDERS("Shoulders", setOf(Muscle.Shoulders)),
+        ARMS("Arms", setOf(Muscle.Biceps, Muscle.Triceps, Muscle.Forearms)),
     }
 
-    data class HeatDay(val day: Long, val level: Int, val pr: Boolean, val future: Boolean)
+    /** On how many of the last 7 days each region was the target of a set. */
+    fun frequency(lifts: List<LiftSet>, today: Long): Map<Region, Int> {
+        val hit = lifts.filter { it.day in today - 6..today }.mapNotNull { s -> Exercises.find(s.lift)?.let { s.day to it.primary.main } }.toSet()
+        return Region.entries.associateWith { r -> hit.filter { it.second in r.muscles }.map { it.first }.distinct().size }
+    }
+
+    data class HeatDay(val day: Long, val level: Int, val pr: Boolean, val future: Boolean, val rest: Boolean = false)
 
     /**
      * GitHub-style grid: [weeks] columns of 7 days (Mon..Sun), the last column is this week.
@@ -202,6 +190,7 @@ object Calc {
         weeks: Int,
         levelByDay: Map<Long, Int>,
         prDays: Set<Long>,
+        restDays: Set<Long> = emptySet(),
     ): List<HeatDay> {
         val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             .minusWeeks((weeks - 1).toLong())
@@ -213,6 +202,7 @@ object Calc {
                 level = (levelByDay[d] ?: 0).coerceIn(0, 5),
                 pr = d in prDays,
                 future = d > todayEpoch,
+                rest = d in restDays && d !in levelByDay,
             )
         }
     }

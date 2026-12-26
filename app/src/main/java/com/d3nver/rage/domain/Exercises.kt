@@ -90,7 +90,46 @@ object Exercises {
         ex("Kettlebell Clean and Press", FrontDelts, Glutes, Triceps, Traps),
         ex("Box Jump", Quads, Glutes, Calves, bodyweight = true),
         ex("Floor Wiper", Abs, Obliques, bodyweight = true),
+        // no gym needed
+        ex("Wall Push-ups", Chest, Triceps, FrontDelts, bodyweight = true),
+        ex("Incline Push-ups", Chest, Triceps, FrontDelts, bodyweight = true),
+        ex("Knee Push-ups", Chest, Triceps, FrontDelts, bodyweight = true),
+        ex("Diamond Push-ups", Triceps, Chest, FrontDelts, bodyweight = true),
+        ex("Archer Push-ups", Chest, Triceps, FrontDelts, Abs, bodyweight = true),
+        ex("One-Arm Push-ups", Chest, Triceps, FrontDelts, Obliques, bodyweight = true),
+        ex("Pike Push-ups", FrontDelts, Triceps, UpperChest, bodyweight = true),
+        ex("Feet-Elevated Pike Push-ups", FrontDelts, Triceps, UpperChest, bodyweight = true),
+        ex("Wall Handstand Push-ups", FrontDelts, Triceps, Traps, bodyweight = true),
+        ex("Negative Dips", LowerChest, Triceps, FrontDelts, bodyweight = true),
+        ex("Dead Hang", Forearms, Lats, isolation = true, bodyweight = true),
+        ex("Scapular Pull-ups", Lats, Traps, Forearms, bodyweight = true),
+        ex("Negative Pull-ups", Lats, Biceps, MidBack, Forearms, bodyweight = true),
+        ex("Archer Pull-ups", Lats, Biceps, MidBack, Forearms, bodyweight = true),
+        ex("Bent-Knee Row", MidBack, Lats, Biceps, bodyweight = true),
+        ex("Feet-Elevated Row", MidBack, Lats, Biceps, RearDelts, bodyweight = true),
+        ex("Chair Squat", Quads, Glutes, bodyweight = true),
+        ex("Bodyweight Squat", Quads, Glutes, Adductors, bodyweight = true),
+        ex("Bodyweight Split Squat", Quads, Glutes, Adductors, bodyweight = true),
+        ex("Rear-Foot-Elevated Split Squat", Quads, Glutes, Adductors, bodyweight = true),
+        ex("Box Pistol Squat", Quads, Glutes, Adductors, bodyweight = true),
+        ex("Pistol Squat", Quads, Glutes, Adductors, bodyweight = true),
+        ex("Walking Lunge", Quads, Glutes, Hamstrings, bodyweight = true),
+        ex("Glute Bridge", Glutes, Hamstrings, bodyweight = true),
+        ex("Single-Leg Glute Bridge", Glutes, Hamstrings, SideGlutes, bodyweight = true),
+        ex("Sliding Leg Curl", Hamstrings, Glutes, bodyweight = true),
+        ex("Negative Nordic Curl", Hamstrings, Calves, isolation = true, bodyweight = true),
+        ex("Nordic Curl", Hamstrings, Calves, isolation = true, bodyweight = true),
+        ex("Bodyweight Calf Raise", Calves, isolation = true, bodyweight = true),
+        ex("Single-Leg Calf Raise", Calves, isolation = true, bodyweight = true),
+        ex("Hollow Hold", Abs, Obliques, isolation = true, bodyweight = true),
+        ex("Lying Leg Raise", Abs, Obliques, isolation = true, bodyweight = true),
+        ex("V-ups", Abs, Obliques, isolation = true, bodyweight = true),
+        ex("Hanging Knee Raise", Abs, Obliques, isolation = true, bodyweight = true),
+        ex("Toes-to-Bar", Abs, Lats, Forearms, bodyweight = true),
         ex("Burpees", Quads, Chest, Abs, bodyweight = true),
+        ex("Jump Rope", Calves, Quads, Forearms, bodyweight = true),
+        ex("Superman Hold", LowerBack, Glutes, Traps, isolation = true, bodyweight = true),
+        ex("Neck Flexion", Neck, isolation = true),
     )
 
     /** Other names people type for the same lift. */
@@ -102,7 +141,7 @@ object Exercises {
         "pull up" to "Pull-ups", "pull-up" to "Pull-ups", "pullups" to "Pull-ups", "pull ups" to "Pull-ups",
         "chin up" to "Chin-ups", "chin-up" to "Chin-ups", "chin ups" to "Chin-ups",
         "push up" to "Push-ups", "push-up" to "Push-ups", "pushups" to "Push-ups", "push ups" to "Push-ups",
-        "dip" to "Dips", "chest dip" to "Dips", "burpee" to "Burpees",
+        "dip" to "Dips", "chest dip" to "Dips", "burpee" to "Burpees", "skipping rope" to "Jump Rope", "superman" to "Superman Hold",
         "bicep curl" to "Barbell Curl", "biceps curl" to "Barbell Curl", "curl" to "Barbell Curl",
         "tricep pushdown" to "Triceps Pushdown", "pulldown" to "Lat Pulldown",
         "calf raise" to "Standing Calf Raise", "lateral raises" to "Lateral Raise",
@@ -114,6 +153,13 @@ object Exercises {
     fun find(name: String): Exercise? {
         val key = Calc.liftKey(name)
         return byKey[key] ?: aliases[key]?.let { byKey[Calc.liftKey(it)] }
+    }
+
+    /** The name to read on a page. Stored names stay as they are, so old sets keep matching. */
+    fun title(name: String): String = when (name) {
+        "OHP" -> "Overhead press"
+        "Bench" -> "Bench press"
+        else -> name
     }
 
     /** Library names that match while you type, best matches first. */

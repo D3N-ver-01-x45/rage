@@ -33,10 +33,11 @@ object Badges {
         weights: List<BodyWeight>,
         foodDays: Int,
         weeklyGoal: Int,
+        shields: Set<Long> = emptySet(),
     ): List<Badge> {
         val levels = Calc.activityLevels(workouts, lifts)
         val trainingDays = levels.keys
-        val bestStreak = Calc.bestStreak(trainingDays)
+        val bestStreak = Streak.best(trainingDays, shields)
         val prCount = Calc.prSetIds(lifts).size
         val sessions = trainingDays.size
         val beast = levels.count { it.value == 4 }
@@ -50,14 +51,14 @@ object Badges {
 
         return listOf(
             Badge("first_blood", "First Blood", "Log anything. Day one is on the board.", Kind.SESSIONS, sessions, 1),
-            Badge("ignition", "Ignition", "Train 3 days in a row.", Kind.STREAK, bestStreak, 3),
+            Badge("ignition", "Ignition", "Train 3 days in a row. Rest shields don't break it.", Kind.STREAK, bestStreak, 3),
             Badge("iron_chain", "Iron Chain", "Train 7 days in a row.", Kind.STREAK, bestStreak, 7),
             Badge("unbroken", "Unbroken", "Train 30 days in a row.", Kind.STREAK, bestStreak, 30),
             Badge("full_week", "Full Week", "Train on as many days as your weekly goal.", Kind.STREAK, goalWeeks, 1),
-            Badge("record_breaker", "Record Breaker", "Set your first PR.", Kind.PR, prCount, 1),
-            Badge("pr_hunter", "PR Hunter", "Set 10 PRs.", Kind.PR, prCount, 10),
-            Badge("pr_machine", "PR Machine", "Set 50 PRs.", Kind.PR, prCount, 50),
-            Badge("triple_digits", "Triple Digits", "Reach a 100 kg estimated 1RM on any lift.", Kind.PR, bestE1rm.toInt(), 100),
+            Badge("record_breaker", "Record Breaker", "Set your first record.", Kind.PR, prCount, 1),
+            Badge("pr_hunter", "PR Hunter", "Set 10 records.", Kind.PR, prCount, 10),
+            Badge("pr_machine", "PR Machine", "Set 50 records.", Kind.PR, prCount, 50),
+            Badge("triple_digits", "Triple Digits", "Be strong enough to lift 100 kg once on any lift.", Kind.PR, bestE1rm.toInt(), 100),
             Badge("centurion", "Centurion", "Do 100 bodyweight reps in one day.", Kind.REPS, bwBestDay, 100),
             Badge("thousand_reps", "Thousand Reps", "Do 1,000 bodyweight reps in total.", Kind.REPS, bwTotal, 1000),
             Badge("grinder", "Grinder", "Train on 10 different days.", Kind.SESSIONS, sessions, 10),

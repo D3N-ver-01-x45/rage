@@ -12,6 +12,9 @@ interface WorkoutDao {
     @Query("SELECT * FROM workouts ORDER BY day DESC, id DESC")
     fun all(): Flow<List<Workout>>
 
+    @Upsert
+    suspend fun save(workout: Workout): Long
+
     @Insert
     suspend fun insert(workout: Workout): Long
 
@@ -90,8 +93,8 @@ interface ProfileDao {
 
 @Dao
 interface SplitPlanDao {
-    @Query("SELECT splitId FROM split_plan WHERE id = 1")
-    fun followed(): Flow<String?>
+    @Query("SELECT * FROM split_plan WHERE id = 1")
+    fun followed(): Flow<SplitPlan?>
 
     @Upsert
     suspend fun save(plan: SplitPlan)
@@ -122,4 +125,32 @@ interface WaterDao {
 
     @Query("DELETE FROM water WHERE id = :id")
     suspend fun delete(id: Long)
+}
+
+@Dao
+interface DayLogDao {
+    @Query("SELECT * FROM day_log WHERE finishedAt IS NULL ORDER BY day DESC LIMIT 1")
+    fun open(): Flow<DayLog?>
+
+    @Query("SELECT * FROM day_log WHERE day = :day")
+    fun on(day: Long): Flow<DayLog?>
+
+    @Upsert
+    suspend fun save(log: DayLog)
+
+    @Query("DELETE FROM day_log WHERE day = :day")
+    suspend fun delete(day: Long)
+}
+
+@Dao
+interface RestDayDao {
+    @Query("SELECT * FROM rest_days ORDER BY day ASC")
+    fun all(): Flow<List<RestDay>>
+
+    @Upsert
+    suspend fun save(days: List<RestDay>)
+
+    /** Training on your bad day after all gives the shield back. */
+    @Query("DELETE FROM rest_days WHERE day = :day AND kind = :kind")
+    suspend fun delete(day: Long, kind: String)
 }

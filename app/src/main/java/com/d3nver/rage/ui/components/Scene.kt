@@ -15,8 +15,18 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -38,31 +48,49 @@ import com.d3nver.rage.R
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
+/** Opens the options behind the three dots. */
+val LocalOptions = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** The painted backdrops the mascot stands in, one look per page. */
-enum class Backdrop { Battle, Track, Spotlight, Mess, Quarters }
+enum class Backdrop { Battle, Track, Spotlight, Quarters, Tools }
 
 /**
  * The full-width picture at the top of a page. It reaches up behind the status
- * bar, and [content] is laid out in the [height] below it.
+ * bar, and [content] is laid out in the [height] below it. [menu] adds the three dots.
  */
 @Composable
-fun Scene(backdrop: Backdrop, height: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun Scene(backdrop: Backdrop, height: Dp, modifier: Modifier = Modifier, menu: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxWidth().clipToBounds()) {
         Canvas(Modifier.matchParentSize()) {
             when (backdrop) {
                 Backdrop.Battle -> { strokes(RageColors.Blood, RageColors.Maroon, RageColors.Rage); ground() }
                 Backdrop.Track -> track()
                 Backdrop.Spotlight -> spotlight()
-                Backdrop.Mess -> strokes(RageColors.Maroon, RageColors.MaroonDeep, RageColors.Blood)
                 Backdrop.Quarters -> { strokes(RageColors.MaroonDeep, RageColors.Maroon, RageColors.Blood); ground() }
+                Backdrop.Tools -> { strokes(RageColors.Maroon, RageColors.MaroonDeep, RageColors.Blood); ground(20.dp) }
             }
         }
         // a scene has a fixed height, so very large system fonts are capped inside it
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f))) {
-            Box(Modifier.fillMaxWidth().statusBarsPadding().height(height), content = content)
+            Box(Modifier.fillMaxWidth().statusBarsPadding().height(height)) {
+                content()
+                if (menu) {
+                    IconButton(LocalOptions.current, Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 6.dp).tourTarget("menu")) {
+                        Icon(painterResource(R.drawable.ic_more), "Options", tint = RageColors.Bone)
+                    }
+                }
+            }
         }
     }
+}
+
+/** Goes behind the clock once the page has scrolled, so text never runs into it. */
+@Composable
+fun StatusShade(list: LazyListState) {
+    val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 24 } }
+    val alpha by animateFloatAsState(if (scrolled) 0.94f else 0f, label = "statusShade")
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).graphicsLayer { this.alpha = alpha }.background(RageColors.Void))
 }
 
 /** Page name in the stamped font with a line under it. [onBack] adds a back arrow. */
@@ -123,9 +151,9 @@ private fun DrawScope.strokes(base: Color, wide: Color, narrow: Color) {
     poly(narrow, 0.61f to 1f, 1f to 0.47f, 1f to 0.75f, 0.8f to 1f)
 }
 
-private fun DrawScope.ground() {
+private fun DrawScope.ground(height: Dp = 48.dp) {
     val w = size.width
-    val top = size.height - 48.dp.toPx()
+    val top = size.height - height.toPx()
     val path = Path().apply {
         moveTo(0f, top + 10.dp.toPx())
         quadraticTo(w * 0.29f, top - 14.dp.toPx(), w * 0.56f, top)

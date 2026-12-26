@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -66,20 +67,25 @@ data class TourStep(val target: String?, val title: String, val body: String)
 
 val RageTourSteps = listOf(
     TourStep(null, "Rise up, soldier.", "I'm your Helm Soldier. Quick tour: 5 stops, about 20 seconds. Skip whenever you want."),
-    TourStep("hero", "Your streak", "Train any day and the chain grows. Miss two days and it resets. Don't let it."),
-    TourStep("heatmap", "Your war map", "Like GitHub: every set you log is a commit and fills in its day by itself. Yellow is a light day for you, orange a usual one, red is all out. A star marks a PR. Tap a square to see that day."),
-    TourStep("fab", "Log anything", "Tap + to log a set, a run or class, food or your weight. No check-in needed. Swipe any row left to delete it."),
-    TourStep("nav", "Your pages", "Train, Lifts and Food each have their own page with charts that grow as you log."),
-    TourStep(null, "Locked down", "Rage locks itself the moment you leave the app. Your fingerprint or PIN opens it again. Nothing ever leaves this phone."),
+    TourStep("hero", "Trained days in a row", "Every day you train adds one. Rest days of your plan get a shield and never break it. One bad day a week is covered too."),
+    TourStep("panel", "Today in numbers", "What you ate, what you burn, and your contributions. Every set counts as one, by itself. Yellow is light, red is all out."),
+    TourStep("fab", "Log anything", "Your first set starts the day. No work, no mark. Food and weight are in here too."),
+    TourStep("menu", "Everything else", "Your level and how much it asks of a day. A bad day, a run, your medals and other extras live here too."),
+    TourStep("nav", "Your pages", "Train holds today's list. Progress shows if you are getting stronger. Tools has food, training plans and your body."),
+    TourStep(null, "Yours alone", "No account and no internet. Everything you log stays on this phone."),
 )
 
-private val tourMoods = listOf(Mood.FLEX, Mood.IDLE, Mood.LIFT, Mood.POINT, Mood.RUN, Mood.GUARD)
+private val tourMoods = listOf(Mood.FLEX, Mood.PR, Mood.EAT, Mood.LIFT, Mood.POINT, Mood.IDLE, Mood.GUARD)
 
 /** Where each tour target sits on screen, filled in by Modifier.tourTarget. */
 class TourState {
     val targets = mutableStateMapOf<String, Rect>()
     var step by mutableStateOf(-1)          // -1 = tour not running
     val running get() = step >= 0
+
+    companion object {
+        val Saver = Saver<TourState, Int>({ it.step }, { TourState().apply { step = it } })
+    }
 }
 
 val LocalTour = staticCompositionLocalOf { TourState() }

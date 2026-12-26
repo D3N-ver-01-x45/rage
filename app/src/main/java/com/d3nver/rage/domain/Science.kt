@@ -79,6 +79,16 @@ object Science {
             "Split and full-body training gave the same muscle and strength when the weekly sets were equal.",
             "14 studies, 392 people.", "https://pubmed.ncbi.nlm.nih.gov/38595233/",
         ),
+        BODYWEIGHT(
+            "Training without a gym", "Kikuchi and Nakazato, 2017, J Exerc Sci Fit",
+            "Push-ups set to the same load as a light bench press grew chest and triceps about as much.",
+            "18 men, 8 weeks. Biceps grew only in the bench press group.", "https://pubmed.ncbi.nlm.nih.gov/29541130/",
+        ),
+        BODYWEIGHT_STEPS(
+            "Harder versions", "Kotarsky and others, 2018, J Strength Cond Res",
+            "Moving to harder push-up versions raised bench press strength, like bench pressing did.",
+            "23 men, 4 weeks. Muscle size did not change in either group.", "https://pubmed.ncbi.nlm.nih.gov/29466268/",
+        ),
         TIME_OFF(
             "Time off", "Halonen and others, 2024, Scand J Med Sci Sports",
             "After 10 weeks off, lost strength and size came back quickly.",

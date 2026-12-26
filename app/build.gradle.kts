@@ -8,14 +8,14 @@ plugins {
 
 android {
     namespace = "com.d3nver.rage"
-    compileSdk = 37      // newest Compose + biometric need the Android 17 SDK to compile against
+    compileSdk = 37      // newest Compose needs the Android 17 SDK to compile against
 
     defaultConfig {
         applicationId = "com.d3nver.rage"
-        minSdk = 30          // Android 11+: biometric OR phone PIN in one prompt
+        minSdk = 30          // Android 11+
         targetSdk = 36       // Android 16 (your Redmi Note 14)
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 8
+        versionName = "0.8.0"
     }
 
     buildTypes {
@@ -54,7 +54,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.biometric)
 
     // Encrypted local database: Room on top of SQLCipher
     implementation(libs.androidx.room.runtime)
