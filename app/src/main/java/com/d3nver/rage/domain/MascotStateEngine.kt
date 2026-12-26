@@ -33,6 +33,8 @@ enum class Reaction(val priority: Int, val millis: Long) {
     FULL_BURP(3, 3200),
     WEAK_DIZZY(4, 3200),
     NEW_PR_ROAR(5, 3400),
+    /** The back-season wings appear. */
+    WING_UNLOCK(6, 3600),
 }
 
 /** The waiting line for reactions. Pure logic: whoever owns it calls [finish] when [current] has played. */

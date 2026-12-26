@@ -25,7 +25,6 @@ A Helm Soldier mascot lives on every page and reacts to what you log.
 Every moving picture in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
 
 - `mascot_*`: 11 moods of the Helm Soldier
-- `soldier_*`: the Helm Soldier in 32 states (moods, actions, growth stages and body types), a jointed puppet with a red crest. They are ready for the next version, no screen plays them yet
 - `icon_*`: 32 icons, 14 of them for training splits, that move once when you tap them
 - `muscle_*`: 26 muscles on a front or back body: 13 groups and 13 isolation targets
 
@@ -36,6 +35,20 @@ python3 tools/lottie/build.py
 ```
 
 `ui/lottie/RageLottie.kt` lists them by name for the app. If "Remove animations" is on in the phone's settings, everything holds still.
+
+## The Helm Soldier
+
+The soldier is cut out of hand-made 2D character sheets, 40 drawings so far. Each one is a file in `app/src/main/assets/soldiers`: its parts (helmet, arms, body, cape, wings) as small pictures, plus how every part bends over the loop. `ui/soldier/SoldierRig.kt` plays them live with plain Compose and Canvas, no game engine.
+
+- `domain/MascotStateEngine.kt` turns your logs into scores for upper body, legs, belly and energy
+- `domain/SoldierLook.kt` picks the drawing that fits those scores best, and the view bends it to match the rest
+- `ui/soldier/HelmSoldierView.kt` shows him, with reactions and the back-season wings
+
+**Try it by hand:** in Android Studio open `HelmSoldierPlaygroundScreen.kt` and use the previews, or run `PlaygroundActivity` (debug builds only). It has sliders for the body, a wings switch and a button for every reaction.
+
+**Use your own PNG parts:** name them `soldier_head.png`, `soldier_body.png`, `soldier_belly.png`, `soldier_cape.png`, `soldier_arm_left.png`, `soldier_arm_right.png`, `soldier_leg_left.png`, `soldier_leg_right.png`, `soldier_wing_left.png` and `soldier_wing_right.png`, and put them in `app/src/main/res/drawable-nodpi/`. Turn on "PNG slots" in the playground to see them. A slot without a file shows a plain shape. Frames and joints are in `ui/soldier/SoldierParts.kt`.
+
+No page of the app shows this soldier yet: that comes next.
 
 ## Privacy
 

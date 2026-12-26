@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The soldier's PNG slots are looked up by name, so tell the shrinker to keep them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/soldier_*" />
