@@ -4,15 +4,20 @@ A private, offline fitness tracker for Android, written in Kotlin with Jetpack C
 
 Your training log works like a game: a Helm Soldier trains with you, every set earns XP, and only real work marks the day.
 
-<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/log.png" width="150" alt="Log a set"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/saved.png" width="150" alt="Set saved"> <img src="docs/screenshots/progress.png" width="150" alt="Progress"> <img src="docs/screenshots/options.png" width="150" alt="Options menu"> <img src="docs/screenshots/splits.png" width="150" alt="Splits"> <img src="docs/screenshots/ladders.png" width="150" alt="Calisthenics steps"> <img src="docs/screenshots/muscles.png" width="150" alt="Muscles"></p>
+<p><img src="docs/screenshots/setup.png" width="150" alt="First setup"> <img src="docs/screenshots/result.png" width="150" alt="Your calories"> <img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/log.png" width="150" alt="Log a set"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/saved.png" width="150" alt="Set saved"> <img src="docs/screenshots/progress.png" width="150" alt="Progress"> <img src="docs/screenshots/options.png" width="150" alt="Options menu"> <img src="docs/screenshots/splits.png" width="150" alt="Splits"> <img src="docs/screenshots/ladders.png" width="150" alt="Calisthenics steps"> <img src="docs/screenshots/muscles.png" width="150" alt="Muscles"></p>
 <sub>Screens show made-up sample data.</sub>
 
+- **First open**: a few easy questions, one per page: gender, age, height, weight (metric or US units), activity, goal, where you train and your character. At the end it shows what you burn (TDEE), how much to eat and a first training plan
 - **Home**: your streak, your level, calories eaten against what you burn (TDEE), today's contributions, and one button for what comes next
 - **Train**: today's list from the split you follow, with sets and reps for every exercise. Days without sets, like cardio, take one tap
 - **Log a set**: start at the target, take off the reps you missed, save. Then a 90 second rest timer and the next set
 - **Progress**: a calendar colored from light yellow to deep red, how often you train each part, a chart per lift (estimated 1RM, Epley: `w × (1 + reps/30)`) and the full history
 - **Tools**: Food (Mifflin-St Jeor × activity level ± goal), the Library (18 splits, 4 of them without a gym, 26 muscles, what colors a day, and the studies) and Body
-- **⋮ menu**, on every tab: your level and how much it asks of a day, a bad day, another day of your split, a run or class, a missed set, medals, your soldier and the tour
+- **⋮ menu**, on every tab: your level and how much it asks of a day, a bad day, another day of your split, a run or class, a missed set, medals, your details and the tour
+
+## The calorie target
+
+`domain/Calc.kt` uses Mifflin-St Jeor × activity level. "Lose fat" takes off 500 kcal and "Build muscle" adds 300. It never aims below 1,500 kcal for men or 1,200 for women, the [usual limit without a health professional](https://www.health.harvard.edu/staying-healthy/calorie-counting-made-easy), and never asks you to eat more than you burn to lose fat. Losing fat isn't offered under 18 or when your weight is already low for your height (BMI under 18.5). It is an estimate, not medical advice.
 
 ## The rules of the log
 

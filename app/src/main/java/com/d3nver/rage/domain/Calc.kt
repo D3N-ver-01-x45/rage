@@ -94,19 +94,25 @@ object Calc {
 
     enum class Sex(val label: String) { MALE("Male"), FEMALE("Female") }
 
-    enum class ActivityLevel(val label: String, val factor: Double) {
-        SEDENTARY("Desk job, little exercise", 1.2),
-        LIGHT("Light: 1-3 sessions / week", 1.375),
-        MODERATE("Moderate: 3-5 sessions / week", 1.55),
-        VERY("Very active: 6-7 sessions / week", 1.725),
-        EXTRA("Athlete: 2x a day or physical job", 1.9),
+    enum class ActivityLevel(val label: String, val hint: String, val factor: Double) {
+        SEDENTARY("Mostly sitting", "Desk or school, little exercise", 1.2),
+        LIGHT("A bit active", "1 to 3 workouts a week", 1.375),
+        MODERATE("Active", "3 to 5 workouts a week", 1.55),
+        VERY("Very active", "6 or 7 workouts a week", 1.725),
+        EXTRA("Extremely active", "Twice a day, or a physical job", 1.9),
     }
 
-    enum class Goal(val label: String, val kcalDelta: Int) {
-        CUT("Cut (-500)", -500),
-        MAINTAIN("Maintain", 0),
-        BULK("Lean bulk (+300)", 300),
+    enum class Goal(val label: String, val hint: String, val kcalDelta: Int) {
+        CUT("Lose fat", "Eat a little less than you burn", -500),
+        MAINTAIN("Stay the same", "Eat what you burn", 0),
+        BULK("Build muscle", "Eat a little more than you burn", 300),
     }
+
+    /**
+     * Whether a fat loss target makes sense at all. Not for growing teens, and not for anyone
+     * under a BMI of 18.5, which is where the WHO calls a weight low.
+     */
+    fun canCut(age: Int, weightKg: Double, heightCm: Double): Boolean = age >= 18 && weightKg / (heightCm / 100).let { it * it } >= 18.5
 
     /** Basal metabolic rate in kcal/day. */
     fun bmr(sex: Sex, weightKg: Double, heightCm: Double, age: Int): Double {
@@ -125,7 +131,14 @@ object Calc {
         age: Int,
         activity: ActivityLevel,
         goal: Goal,
-    ): Int = (tdee(sex, weightKg, heightCm, age, activity) + goal.kcalDelta).roundToInt()
+    ): Int {
+        val burned = tdee(sex, weightKg, heightCm, age, activity)
+        if (goal != Goal.CUT) return (burned + goal.kcalDelta).roundToInt()
+        if (!canCut(age, weightKg, heightCm)) return burned.roundToInt()
+        // the usual advice: no lower than this without a health professional
+        val floor = if (sex == Sex.MALE) 1500.0 else 1200.0
+        return maxOf(burned + goal.kcalDelta, minOf(burned, floor)).roundToInt()
+    }
 
     // ---------- Days + heatmap ----------
 

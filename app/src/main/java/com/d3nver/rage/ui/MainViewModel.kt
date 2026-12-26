@@ -25,6 +25,7 @@ import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.domain.Coach
 import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Intensity
+import com.d3nver.rage.domain.Setup
 import com.d3nver.rage.domain.Ladders
 import com.d3nver.rage.domain.MascotStateEngine
 import com.d3nver.rage.domain.Reaction
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** One ViewModel for the whole app: it reads the encrypted database and saves what you log. */
 class MainViewModel(private val db: RageDatabase) : ViewModel() {
@@ -166,11 +168,6 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
             }
             _reaction.value = null
         }
-    }
-
-    fun pickBody(type: BodyType, heightCm: Double?, weightKg: Double?) = viewModelScope.launch {
-        db.soldier().save(Soldier(bodyType = type.name, startDay = _today.value, heightCm = heightCm))
-        if (weightKg != null && weightKg != weights.first().lastOrNull()?.kg) db.bodyWeight().insert(BodyWeight(day = _today.value, kg = weightKg))
     }
 
     /** Logs water and hands back how to undo it. */
@@ -356,7 +353,62 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         shield(_today.value)
     }
 
-    fun saveProfile(p: Profile) = viewModelScope.launch { db.profile().save(p) }
+    // ---------- first setup ----------
+
+    /** Where you are in the setup questions. Kept here so locking the phone doesn't lose your answers. */
+    data class SetupState(val page: Setup.Page, val answers: Setup.Answers, val again: Boolean, val following: String?)
+
+    private val _setup = MutableStateFlow<SetupState?>(null)
+    val setup = _setup.asStateFlow()
+    fun setSetup(state: SetupState?) { _setup.value = state }
+
+    /** True when nothing was ever saved, so the app should introduce itself. */
+    suspend fun isNew(): Boolean =
+        db.profile().get().first() == null && db.soldier().get().first() == null && db.bodyWeight().all().first().isEmpty() &&
+            db.lifts().all().first().isEmpty() && db.workouts().all().first().isEmpty()
+
+    fun startSetup() { _setup.value = SetupState(Setup.Page.WELCOME, Setup.Answers(), again = false, following = null) }
+
+    /** The same questions again, with your current answers filled in. */
+    fun editDetails() = viewModelScope.launch {
+        val p = db.profile().get().first()
+        val split = Splits.find(db.splitPlan().followed().first()?.splitId)
+        with(Setup) {
+            _setup.value = SetupState(
+                Setup.Page.ABOUT,
+                Setup.Answers(
+                    sex = p?.let { Calc.Sex.valueOf(it.sex) }, age = p?.age?.toString().orEmpty(), cm = p?.heightCm?.short().orEmpty(),
+                    weight = db.bodyWeight().all().first().lastOrNull()?.kg?.short().orEmpty(),
+                    activity = p?.let { Calc.ActivityLevel.valueOf(it.activity) }, goal = p?.let { Calc.Goal.valueOf(it.goal) },
+                    place = split?.let { if (!it.noGym) Setup.Place.GYM else if (it.id == "home") Setup.Place.HOME else Setup.Place.BAR },
+                    days = p?.weeklySessions?.coerceIn(2, 6), body = BodyType.of(db.soldier().get().first()?.bodyType), usePlan = split == null,
+                ),
+                again = true, following = split?.id,
+            )
+        }
+    }
+
+    fun finishSetup() = viewModelScope.launch {
+        val s = _setup.value ?: return@launch
+        val a = s.answers
+        val height = a.heightCm ?: return@launch
+        val kg = a.weightKg ?: return@launch
+        db.profile().save(
+            Profile(
+                sex = a.sex!!.name, age = a.ageN!!, heightCm = height, activity = a.activity!!.name, goal = a.goal!!.name, weeklySessions = a.days!!,
+            ),
+        )
+        // an unchanged weight isn't a new weigh-in; the form shows one decimal
+        val last = db.bodyWeight().all().first().lastOrNull()?.kg
+        if (last == null || abs(last - kg) >= 0.06) db.bodyWeight().insert(BodyWeight(day = _today.value, kg = kg))
+        val soldier = db.soldier().get().first()
+        db.soldier().save(
+            if (soldier?.bodyType == a.body.name) soldier.copy(heightCm = height) else Soldier(bodyType = a.body.name, startDay = _today.value, heightCm = height),
+        )
+        val plan = Setup.plan(a.place!!, a.days).id
+        if (a.usePlan && plan != s.following) followSplit(plan)
+        _setup.value = null
+    }
 
     companion object {
         /** The rest between sets on the timer. Our own pick, and you can skip it. */

@@ -91,7 +91,7 @@ fun TrainScreen(
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Scene(Backdrop.Track, 232.dp, menu = true) {
-                SceneTitle("TRAIN", split?.let { it.name + (it.numberOn(t.day)?.let { n -> ", day $n of ${it.daysPerWeek}" } ?: "") } ?: "No split picked yet")
+                SceneTitle("TRAIN", split?.let { it.name + (it.numberOn(t.day)?.let { n -> ", day $n of ${it.daysPerWeek}" } ?: "") } ?: "No training plan yet")
                 SoldierPose(if (rest) 11 else SoldierLook.training(split), 222.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp))
             }
         }
@@ -203,7 +203,7 @@ private fun PickSplit(onOpen: () -> Unit) {
     ) {
         LottieIcon(RageIcon.Book, null, RageColors.Bone, size = 40.dp, plays = 1)
         Column(Modifier.weight(1f)) {
-            Text("Pick a split", style = RageType.H1, color = RageColors.Bone)
+            Text("Pick a training plan", style = RageType.H1, color = RageColors.Bone)
             Text("It fills this list every day, and its rest days protect your streak.", style = RageType.BodyS, color = RageColors.Bone)
         }
         Icon(painterResource(R.drawable.ic_chevron_right), null, tint = RageColors.Bone)

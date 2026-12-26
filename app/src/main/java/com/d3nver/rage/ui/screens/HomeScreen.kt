@@ -119,7 +119,7 @@ fun HomeScreen(
             ) {
                 CalorieRing(kcal, energy?.target, 116.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    energy?.let { PanelRow("You burn (TDEE)", countUp(it.burned).grouped()) }
+                    energy?.let { PanelRow("You burn", countUp(it.burned).grouped()) }
                     PanelRow("Contributions", "${countUp(done?.count ?: 0)}/$goal")
                     LoadBar(done?.ratio ?: 0.0)
                     Text(state.note(done), style = RageType.BodyS, color = RageColors.Bone)

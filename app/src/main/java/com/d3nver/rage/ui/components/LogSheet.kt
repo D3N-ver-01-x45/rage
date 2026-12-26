@@ -142,7 +142,7 @@ fun PrCelebration(celebration: Celebration, onDone: () -> Unit) {
     ) {
         Mascot(Mood.PR, 360.dp)
         Row(Modifier.padding(top = 12.dp)) {
-            Text("NEW PR", style = RageType.DisplayXL, color = RageColors.Gold, maxLines = 1)
+            Text("NEW RECORD", style = RageType.DisplayXL, color = RageColors.Gold, maxLines = 1)
         }
         Text(celebration.lift, style = RageType.SceneH, color = RageColors.Bone, textAlign = TextAlign.Center)
         Text(celebration.best, style = RageType.NumberM, color = RageColors.Bone, modifier = Modifier.padding(top = 4.dp))

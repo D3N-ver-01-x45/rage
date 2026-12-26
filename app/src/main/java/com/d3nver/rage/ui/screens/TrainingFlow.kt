@@ -231,11 +231,11 @@ private fun SetLogScreen(vm: MainViewModel, move: Training.Move) {
                     RoundButton("+", "More weight", RageColors.Ember, 48.dp) { weight += step }
                 }
                 if (!move.timed) {
-                    Text("Reps left in the tank (RIR)", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp))
+                    Text("How many more could you do?", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp))
                     RirRow(rir, failed, asks) { picked = it; failed = false }
                     Text(
                         when {
-                            failed -> "The weight stopped you, so RIR is 0. The coach won't add weight yet."
+                            failed -> "The weight stopped you, so nothing was left. The coach won't add weight yet."
                             asks -> "Target reached. Tap how many more you could do."
                             picked != null -> "Your own call. That is the one that counts."
                             else -> "${move.reps} minus $reps is ${move.reps - reps}, filled in for you."
@@ -249,7 +249,7 @@ private fun SetLogScreen(vm: MainViewModel, move: Training.Move) {
             if (!move.timed) OutlineButton(if (failed) "UNDO" else "HIT FAILURE", Modifier.weight(1f)) { failed = !failed; picked = null }
             RageButton(
                 // says what is missing instead of sitting there grey
-                if (needsWeight) "SET WEIGHT" else if (asks) "PICK RIR" else "SAVE SET",
+                if (needsWeight) "SET WEIGHT" else if (asks) "HOW MANY MORE?" else "SAVE SET",
                 {
                     when {
                         needsWeight -> typing = true

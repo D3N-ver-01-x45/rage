@@ -266,13 +266,13 @@ private fun CommitRow(s: LiftSet, trend: Calc.SetTrend?, isLastOfDay: Boolean, o
         Column(Modifier.weight(1f)) {
             Text(Exercises.title(s.lift), style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1)
             Text(
-                s.describe() + (s.rir?.let { ", ${rirText(it)}" } ?: "") + if (!s.bodyweight) ", est. 1RM ${Calc.e1rm(s).fmt()}" else "",
+                s.describe() + (s.rir?.let { ", ${rirText(it)}" } ?: "") + if (!s.bodyweight) ", max about ${Calc.e1rm(s).fmt()} kg" else "",
                 style = RageType.BodyS, color = RageColors.Ash, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         val unit = if (s.bodyweight) "reps" else "kg"
         when (trend?.trend) {
-            Calc.Trend.PR, Calc.Trend.FIRST -> GoldBadge("NEW PR")
+            Calc.Trend.PR, Calc.Trend.FIRST -> GoldBadge("RECORD")
             Calc.Trend.UP -> Text("▲ ${trend.delta.fmt()} $unit", style = RageType.BodyS, color = RageColors.Neon)
             Calc.Trend.DOWN -> Text("▼ ${abs(trend.delta).fmt()} $unit", style = RageType.BodyS, color = RageColors.Ash)
             Calc.Trend.SAME -> Text("same", style = RageType.BodyS, color = RageColors.Ash)
@@ -338,7 +338,7 @@ private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, p
                     count == 0 -> "rest"
                     count == 1 -> "1 contribution"
                     else -> "$count contributions"
-                } + if (hasPr) ", new PR" else "",
+                } + if (hasPr) ", new record" else "",
                 style = RageType.Label, color = RageColors.Bone,
             )
             if (done != null) Text("${done.color.label}. A full day was ${done.goal} at your level then.", style = RageType.BodyS, color = RageColors.Bone)
@@ -356,7 +356,7 @@ private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, p
                     "top ${group.maxOf { it.weightKg }.oneDecimal()} kg"
                 }
                 Text(
-                    "${Exercises.title(first.lift)}, ${group.size} ${if (group.size == 1) "set" else "sets"}, $detail" + if (pr) ", PR" else "",
+                    "${Exercises.title(first.lift)}, ${group.size} ${if (group.size == 1) "set" else "sets"}, $detail" + if (pr) ", record" else "",
                     style = RageType.BodyS,
                     color = if (pr) RageColors.Gold else RageColors.Ash,
                 )

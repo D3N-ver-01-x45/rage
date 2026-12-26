@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.d3nver.rage.domain.BodyType
 import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Training
 import com.d3nver.rage.domain.Xp
@@ -44,7 +43,7 @@ import com.d3nver.rage.ui.lottie.RageIcon
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
-enum class Option { BadDay, SwapDay, Activity, MissedSet, Medals, Soldier, Studies, Tour }
+enum class Option { BadDay, SwapDay, Activity, MissedSet, Medals, Details, Studies, Tour }
 
 /** Behind the three dots of every tab: your level, what it asks of a day, and everything you need only now and then. */
 @Composable
@@ -93,7 +92,7 @@ fun OptionsMenu(vm: MainViewModel, open: Boolean, onPick: (Option) -> Unit, onDi
                 Item(RageIcon.Run, "I did a run or class", "One tap, no form") { onPick(Option.Activity) }
                 Item(RageIcon.Other, "Add a missed set", "For today or an earlier day") { onPick(Option.MissedSet) }
                 Item(RageIcon.Medal, "Medals", badges?.let { all -> "${all.count { it.earned }} of ${all.size} earned" } ?: "What you earned so far") { onPick(Option.Medals) }
-                Item(RageIcon.SplitSpartan, "Your soldier", "The body he started from") { onPick(Option.Soldier) }
+                Item(RageIcon.Scale, "My details", "Height, weight, goal and character") { onPick(Option.Details) }
                 Item(RageIcon.Flask, "The studies", "Where the coach gets it from") { onPick(Option.Studies) }
                 Item(RageIcon.Book, "Quick tour", "See the app explained again") { onPick(Option.Tour) }
             }
@@ -125,22 +124,5 @@ fun ActivityDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
             listOf("Run", "Ride", "Swim", "HIIT", "Mobility", "Other").forEach { type -> RageChip(type, type == picked) { picked = type } }
         }
         Text("Counts as ${Contributions.QUICK_MINUTES / 5} contributions, like ${Contributions.QUICK_MINUTES} minutes of it.", style = RageType.BodyM, color = RageColors.Ash)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SoldierDialog(vm: MainViewModel, onDismiss: () -> Unit) {
-    val pick by vm.soldierPick.collectAsStateWithLifecycle()
-    val profile by vm.profile.collectAsStateWithLifecycle()
-    var picked by remember { mutableStateOf(pick.soldier?.bodyType) }
-    RageDialog("Your soldier", onDismiss, "SAVE", picked != null, {
-        BodyType.entries.firstOrNull { it.name == picked && picked != pick.soldier?.bodyType }?.let { vm.pickBody(it, profile?.heightCm, null) }
-        onDismiss()
-    }) {
-        Text("Pick the body you started from. From there he changes with what you log.", style = RageType.BodyM, color = RageColors.Ash)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BodyType.entries.forEach { t -> RageChip(t.label, picked == t.name) { picked = t.name } }
-        }
     }
 }

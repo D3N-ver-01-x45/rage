@@ -73,7 +73,7 @@ import com.d3nver.rage.ui.screens.LogSetDialog
 import com.d3nver.rage.ui.screens.Option
 import com.d3nver.rage.ui.screens.OptionsMenu
 import com.d3nver.rage.ui.screens.ProgressScreen
-import com.d3nver.rage.ui.screens.SoldierDialog
+import com.d3nver.rage.ui.screens.SetupScreen
 import com.d3nver.rage.ui.screens.SwapDayDialog
 import com.d3nver.rage.ui.screens.Tool
 import com.d3nver.rage.ui.screens.ToolsScreen
@@ -93,6 +93,7 @@ private sealed interface Page {
 }
 
 private const val UI_PREFS = "rage_ui"
+private const val SETUP_DONE = "setup_done_v1"
 private const val TOUR_DONE = "tour_done_v1"
 private const val BADGES_SEEN = "badges_seen"
 private const val COACH_SEEN = "coach_seen_"
@@ -121,9 +122,20 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
     val tour = remember { TourState() }
     val prefs = LocalContext.current.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
 
-    // first launch: run the quick tour once the Home screen has laid out
+    // a new app asks its questions before anything else
+    val setup by vm.setup.collectAsStateWithLifecycle()
+    var checked by remember { mutableStateOf(prefs.getBoolean(SETUP_DONE, false)) }
     LaunchedEffect(Unit) {
-        if (!prefs.getBoolean(TOUR_DONE, false)) {
+        if (checked) return@LaunchedEffect
+        if (vm.setup.value == null) if (vm.isNew()) vm.startSetup() else prefs.edit().putBoolean(SETUP_DONE, true).apply()
+        checked = true
+    }
+    val closeSetup = { prefs.edit().putBoolean(SETUP_DONE, true).apply(); vm.setSetup(null) }
+    val settled = checked && setup == null
+
+    // first launch: run the quick tour once the Home screen has laid out
+    LaunchedEffect(settled) {
+        if (settled && !prefs.getBoolean(TOUR_DONE, false)) {
             delay(900)
             tour.step = 0
         }
@@ -141,8 +153,8 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
     // The coach speaks up on its own at most once a day for each reason: how rested you are,
     // a new PR, or a huge effort. In-app only, never a notification.
     val advice by vm.advice.collectAsStateWithLifecycle()
-    LaunchedEffect(advice, tour.running) {
-        if (tour.running || !prefs.getBoolean(TOUR_DONE, false)) return@LaunchedEffect
+    LaunchedEffect(advice, tour.running, settled) {
+        if (!settled || tour.running || !prefs.getBoolean(TOUR_DONE, false)) return@LaunchedEffect
         val today = LocalDate.now().toEpochDay()
         val next = advice.orEmpty().firstOrNull { it.urgent && prefs.getLong(COACH_SEEN + it.reason, 0) != today } ?: return@LaunchedEffect
         delay(900)
@@ -230,7 +242,8 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
         optionsOpen = false
         when (option) {
             Option.BadDay -> vm.show(MainViewModel.Step.BadDay)
-            Option.SwapDay, Option.Activity, Option.Soldier -> asking = option
+            Option.SwapDay, Option.Activity -> asking = option
+            Option.Details -> vm.editDetails()
             Option.MissedSet -> logSet = lifts.lastOrNull()?.lift ?: DefaultLifts.first()
             Option.Medals -> showBadges = true
             Option.Studies -> library(LibraryTab.Science)
@@ -289,7 +302,7 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
                                     onFinish = { vm.finishDay() },
                                     onLogOther = { menuOpen = true },
                                     onOpenProgress = { open(Tab.Progress) },
-                                    onOpenBody = { tool = Tool.Body; open(Tab.Tools) },
+                                    onOpenBody = { vm.editDetails() },
                                     onCoach = { coach = it },
                                 )
                                 Tab.Train -> TrainScreen(
@@ -303,7 +316,7 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
                                 Tab.Progress -> ProgressScreen(vm)
                                 Tab.Tools -> ToolsScreen(
                                     vm, tool, { tool = it }, libraryTab, { libraryTab = it }, openSplit, { openSplit = it },
-                                    onLogLift = ::logLift,
+                                    onLogLift = ::logLift, onDetails = { vm.editDetails() },
                                     openFoodLog = pending == QuickAction.Food, openWeightLog = pending == QuickAction.Weight,
                                     onLogOpened = { pending = null },
                                 )
@@ -331,6 +344,10 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
             }
             celebration?.let { c -> PrCelebration(c) { celebration = null } }
             TourOverlay(tour, RageTourSteps, onFinish = finishTour)
+            if (!checked) Box(Modifier.fillMaxSize().background(RageColors.Void))
+            setup?.let { s ->
+                SetupScreen(s, vm::setSetup, onFinish = { prefs.edit().putBoolean(SETUP_DONE, true).apply(); vm.finishSetup(); open(Tab.Home) }, onClose = closeSetup)
+            }
         }
     }
 
@@ -339,7 +356,6 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
             SwapDayDialog(s, training?.name.orEmpty(), { asking = null }) { vm.swapDay(it); asking = null; open(Tab.Train) }
         }
         Option.Activity -> ActivityDialog({ asking = null }) { didActivity(it); asking = null }
-        Option.Soldier -> SoldierDialog(vm) { asking = null }
         else -> {}
     }
     logSet?.let { lift ->
@@ -348,7 +364,7 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
             val best = lifts.filter { Calc.liftKey(it.lift) == Calc.liftKey(set.lift) }.maxOfOrNull(Calc::score)
             vm.addLift(set)
             if (best == null || Calc.score(set) > best + 1e-9) {
-                celebration = Celebration(Exercises.title(set.lift), if (set.bodyweight) "${set.reps} reps" else "${Calc.e1rm(set).oneDecimal()} kg est. 1RM")
+                celebration = Celebration(Exercises.title(set.lift), if (set.bodyweight) "${set.reps} reps" else "${Calc.e1rm(set).oneDecimal()} kg, about your 1 rep max")
             }
         }
     }

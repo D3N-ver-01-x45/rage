@@ -78,10 +78,10 @@ fun LogSetDialog(
             valid && !bodyweight && w != null -> {
                 val set = LiftSet(day = 0, lift = name, weightKg = w, reps = r, rir = rir)
                 val could = Calc.potential(set)
-                "That is ${Calc.e1rm(set).oneDecimal()} kg est. 1RM." +
+                "So you could lift about ${Calc.e1rm(set).oneDecimal()} kg once." +
                     if (could > Calc.e1rm(set)) " With $rir left, about ${could.oneDecimal()}." else ""
             }
-            bodyweight -> "Tracked by reps. Beat your best set for a PR."
+            bodyweight -> "Tracked by reps. Beat your best set for a record."
             else -> "Chalk up. What did you lift?"
         },
         color = RageColors.Blood,
@@ -148,13 +148,13 @@ fun LogSetDialog(
 }
 
 /** How a set's RIR reads in a row. 5 is stored for "5 or more". */
-internal fun rirText(rir: Int): String = if (rir >= 5) "5+ RIR" else "$rir RIR"
+internal fun rirText(rir: Int): String = if (rir >= 5) "5+ left" else "$rir left"
 
 /** Reps in reserve. Optional: tap the lit one again to clear it. */
 @Composable
 private fun RirPicker(rir: Int?, onPick: (Int?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("RIR, reps left in the tank (optional)", style = RageType.Label, color = RageColors.Bone)
+        Text("How many more could you do? (optional)", style = RageType.Label, color = RageColors.Bone)
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (n in 0..5) {
                 // the fewer reps left, the hotter the color

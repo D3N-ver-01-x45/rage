@@ -200,7 +200,7 @@ object Coach {
         val pr = log.lifts.lastOrNull { it.day == log.today && it.id in prs } ?: return null
         val first = log.lifts.count { Calc.liftKey(it.lift) == Calc.liftKey(pr.lift) && it.day < log.today } == 0
         return Advice(
-            "new_pr", Orders.GO, Mood.PR, if (first) "First mark: ${pr.lift}" else "New ceiling: ${pr.lift}",
+            "new_pr", Orders.GO, Mood.PR, if (first) "First mark: ${pr.lift}" else "New record: ${pr.lift}",
             "Don't chase another max right away. Own this weight, add a rep next time, then add weight. Both build muscle.",
             "Best ${pr.lift} so far, logged today.", Source.REPS_OR_LOAD, urgent = true,
         )

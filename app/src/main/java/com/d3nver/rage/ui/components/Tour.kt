@@ -66,11 +66,11 @@ data class TourStep(val target: String?, val title: String, val body: String)
 
 val RageTourSteps = listOf(
     TourStep(null, "Rise up, soldier.", "I'm your Helm Soldier. Quick tour: 5 stops, about 20 seconds. Skip whenever you want."),
-    TourStep("hero", "Trained days in a row", "Every day you train adds one. Rest days of your split get a shield and never break it. One bad day a week is covered too."),
+    TourStep("hero", "Trained days in a row", "Every day you train adds one. Rest days of your plan get a shield and never break it. One bad day a week is covered too."),
     TourStep("panel", "Today in numbers", "What you ate, what you burn, and your contributions. Every set counts as one, by itself. Yellow is light, red is all out."),
     TourStep("fab", "Log anything", "Your first set starts the day. No work, no mark. Food and weight are in here too."),
     TourStep("menu", "Everything else", "Your level and how much it asks of a day. A bad day, a run, your medals and other extras live here too."),
-    TourStep("nav", "Your pages", "Train holds today's list. Progress shows if you are getting stronger. Tools has food, the split library and your body."),
+    TourStep("nav", "Your pages", "Train holds today's list. Progress shows if you are getting stronger. Tools has food, training plans and your body."),
     TourStep(null, "Locked down", "Rage locks itself the moment you leave the app. Your fingerprint or PIN opens it again. Nothing ever leaves this phone."),
 )
 

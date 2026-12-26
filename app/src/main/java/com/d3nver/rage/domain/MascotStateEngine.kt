@@ -8,9 +8,9 @@ import kotlin.math.pow
 
 /** The body you start from. The numbers are how the soldier looks on day one, 0 to 1. */
 enum class BodyType(val label: String, val note: String, val upper: Float, val lower: Float, val belly: Float) {
-    Ectomorph("Thin", "Ectomorph: light frame, hard to gain", 0f, 0.05f, 0f),
+    Ectomorph("Thin", "Light frame, hard to gain weight", 0f, 0.05f, 0f),
     SkinnyFat("Skinny fat", "Thin arms and legs, soft middle", 0.12f, 0.15f, 0.4f),
-    Endomorph("Stocky", "Endomorph: wide frame, gains easily", 0.42f, 0.5f, 0.65f),
+    Endomorph("Stocky", "Wide frame, gains weight easily", 0.42f, 0.5f, 0.65f),
     Toned("Toned", "Trained before, muscles show", 0.55f, 0.55f, 0f);
 
     companion object {

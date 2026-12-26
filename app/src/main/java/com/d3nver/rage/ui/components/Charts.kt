@@ -135,7 +135,7 @@ fun HeatLegend() {
         Shield(12.dp, RageColors.Ash, null, Modifier.padding(start = 10.dp))
         Text("Rest", style = RageType.Caption, color = RageColors.Ash)
         Canvas(Modifier.padding(start = 10.dp).size(14.dp)) { prStar(center, size.width) }
-        Text("PR day", style = RageType.Caption, color = RageColors.Ash)
+        Text("Record day", style = RageType.Caption, color = RageColors.Ash)
     }
 }
 
@@ -312,7 +312,7 @@ fun ProgressChart(points: List<Pair<Long, Double>>, unit: String, modifier: Modi
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            LegendDot(RageColors.Gold, "PR")
+            LegendDot(RageColors.Gold, "Record")
             LegendDot(RageColors.Bone, "Up")
             LegendDot(RageColors.Ash, "Down")
             Text("- - best so far", style = RageType.Caption, color = RageColors.Gold.copy(alpha = 0.8f))

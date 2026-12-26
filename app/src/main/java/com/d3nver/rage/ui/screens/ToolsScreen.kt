@@ -28,6 +28,7 @@ fun ToolsScreen(
     openSplit: String?,
     onOpenSplit: (String?) -> Unit,
     onLogLift: (String) -> Unit,
+    onDetails: () -> Unit,
     openFoodLog: Boolean,
     openWeightLog: Boolean,
     onLogOpened: () -> Unit,
@@ -39,8 +40,8 @@ fun ToolsScreen(
         }
     }
     when (tool) {
-        Tool.Food -> FoodScreen(vm, { onTool(Tool.Body) }, header, openFoodLog, onLogOpened)
+        Tool.Food -> FoodScreen(vm, onDetails, header, openFoodLog, onLogOpened)
         Tool.Library -> LibraryScreen(vm, libraryTab, onLibraryTab, openSplit, onOpenSplit, onLogLift, header)
-        Tool.Body -> BodyScreen(vm, header, openWeightLog, onLogOpened)
+        Tool.Body -> BodyScreen(vm, header, onDetails, openWeightLog, onLogOpened)
     }
 }
