@@ -28,20 +28,19 @@ fun ToolsScreen(
     openSplit: String?,
     onOpenSplit: (String?) -> Unit,
     onLogLift: (String) -> Unit,
-    onReplayTour: () -> Unit,
     openFoodLog: Boolean,
     openWeightLog: Boolean,
     onLogOpened: () -> Unit,
 ) {
     val header: @Composable () -> Unit = {
         Column {
-            Scene(Backdrop.Tools, 124.dp) { SceneTitle("TOOLS", tool.line) }
+            Scene(Backdrop.Tools, 124.dp, menu = true) { SceneTitle("TOOLS", tool.line) }
             SegmentTabs(Tool.entries.map { it.label }, tool.ordinal, { onTool(Tool.entries[it]) }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
     }
     when (tool) {
         Tool.Food -> FoodScreen(vm, { onTool(Tool.Body) }, header, openFoodLog, onLogOpened)
         Tool.Library -> LibraryScreen(vm, libraryTab, onLibraryTab, openSplit, onOpenSplit, onLogLift, header)
-        Tool.Body -> BodyScreen(vm, header, onReplayTour, openWeightLog, onLogOpened)
+        Tool.Body -> BodyScreen(vm, header, openWeightLog, onLogOpened)
     }
 }

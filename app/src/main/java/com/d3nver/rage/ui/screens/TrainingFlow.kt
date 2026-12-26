@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.R
 import com.d3nver.rage.domain.Exercises
 import com.d3nver.rage.domain.Intensity
+import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Load
 import com.d3nver.rage.domain.SoldierLook
 import com.d3nver.rage.domain.Streak
@@ -77,7 +78,7 @@ import com.d3nver.rage.domain.Xp
 import com.d3nver.rage.ui.MainViewModel
 import com.d3nver.rage.ui.MainViewModel.Step
 import com.d3nver.rage.ui.components.Backdrop
-import com.d3nver.rage.ui.components.IntensityMatrix
+import com.d3nver.rage.ui.components.IntensityScale
 import com.d3nver.rage.ui.components.RageButton
 import com.d3nver.rage.ui.components.RageDialog
 import com.d3nver.rage.ui.components.RageTextField
@@ -452,10 +453,9 @@ private fun DayDoneScreen(vm: MainViewModel, onHome: () -> Unit) {
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val lifts by vm.lifts.collectAsStateWithLifecycle()
     val rests by vm.rests.collectAsStateWithLifecycle()
-    val loads = remember(workouts, lifts) { Load.byDay(workouts, lifts) }
+    val loads = remember(workouts, lifts) { Contributions.byDay(workouts, lifts) }
     val xp = remember(workouts, lifts) { Xp.byDay(workouts, lifts) }
-    val load = loads[t.day]
-    val session = workouts.firstOrNull { it.id == t.log?.workoutId }
+    val done = loads[t.day]
     val level = Xp.level(xp.values.sum())
     val today = xp[t.day] ?: 0
     val streak = Streak.current(loads.keys, rests.map { it.day }.toSet(), t.day)
@@ -476,9 +476,8 @@ private fun DayDoneScreen(vm: MainViewModel, onHome: () -> Unit) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.padding(top = 10.dp)) {
                     listOf(
-                        Triple("${countUp(t.setsDone)}", "sets", RageColors.Bone),
-                        Triple("${countUp(session?.minutes ?: load?.minutes ?: 0)}", "minutes", RageColors.Bone),
-                        Triple("${countUp(load?.ratio ?: 0.0).oneDecimal()}x", "usual day", RageColors.Bone),
+                        Triple("${countUp(done?.count ?: 0)}", if (done?.count == 1) "contribution" else "contributions", RageColors.Bone),
+                        Triple("${countUp(today)}", "XP today", RageColors.Bone),
                         Triple("${countUp(streak)}", "in a row", RageColors.Gold),
                     ).forEach { (n, label, color) ->
                         Column(Modifier.weight(1f)) {
@@ -487,13 +486,11 @@ private fun DayDoneScreen(vm: MainViewModel, onHome: () -> Unit) {
                         }
                     }
                 }
-                if (load != null) {
-                    Text("Your day on the matrix", style = RageType.H1, color = RageColors.Bone)
-                    val hard = session?.let { Intensity.of(it.intensity) } ?: Intensity.HARD
-                    val minutes = session?.minutes ?: load.minutes
-                    IntensityMatrix(load.usual, mine = hard to minutes)
+                if (done != null) {
+                    Text(if (done.color == Load.Level.ALL_OUT) "All out" else "A ${done.color.label.lowercase()} day".replace("day day", "day"), style = RageType.H1, color = RageColors.Bone)
+                    IntensityScale(done.goal, done.count)
                     Text(
-                        "${hard.label} work for $minutes minutes. That colors today ${load.level.colorName()} on your calendar.",
+                        "That colors today ${done.color.colorName()} on your calendar. At your level, ${done.goal} contributions make a full day.",
                         style = RageType.BodyM, color = RageColors.Bone, modifier = Modifier.padding(bottom = 12.dp),
                     )
                 }

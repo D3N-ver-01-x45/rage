@@ -33,7 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.domain.BodyScores
 import com.d3nver.rage.domain.Coach
 import com.d3nver.rage.domain.HomeState
-import com.d3nver.rage.domain.Load
+import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.SoldierLook
 import com.d3nver.rage.domain.Streak
 import com.d3nver.rage.domain.Training
@@ -55,7 +55,6 @@ import com.d3nver.rage.ui.components.SpeechBubble
 import com.d3nver.rage.ui.components.TextLink
 import com.d3nver.rage.ui.components.countUp
 import com.d3nver.rage.ui.components.grouped
-import com.d3nver.rage.ui.components.oneDecimal
 import com.d3nver.rage.ui.components.tourTarget
 import com.d3nver.rage.ui.lottie.LottieIcon
 import com.d3nver.rage.ui.lottie.RageIcon
@@ -71,9 +70,7 @@ fun HomeScreen(
     vm: MainViewModel,
     /** Opens the next set, or the Train page when there is nothing planned to open. */
     onTrain: () -> Unit,
-    onOpenTrain: () -> Unit,
     onFinish: () -> Unit,
-    onBadDay: () -> Unit,
     onLogOther: () -> Unit,
     onOpenProgress: () -> Unit,
     onOpenBody: () -> Unit,
@@ -92,11 +89,12 @@ fun HomeScreen(
     // nothing on this page is right before the database has answered
     val training = vm.training.collectAsStateWithLifecycle().value ?: return
 
-    val loads = remember(workouts, lifts) { Load.byDay(workouts, lifts) }
+    val loads = remember(workouts, lifts) { Contributions.byDay(workouts, lifts) }
     val shields = remember(rests) { rests.associate { it.day to Streak.Rest.valueOf(it.kind) } }
     val streak = Streak.current(loads.keys, shields.keys, today)
     val level = remember(workouts, lifts) { Xp.level(Xp.byDay(workouts, lifts).values.sum()) }
-    val load = loads[today]
+    val done = loads[today]
+    val goal = done?.goal ?: remember(workouts, lifts, today) { Contributions.goalOn(today, workouts, lifts) }
     val state = HomeState.of(today, loads.keys, shields[today], split?.on(today) != null, split != null, training.running)
     val title = Training.title(training.name)
 
@@ -121,9 +119,9 @@ fun HomeScreen(
                 CalorieRing(kcal, energy?.target, 116.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     energy?.let { PanelRow("You burn (TDEE)", countUp(it.burned).grouped()) }
-                    PanelRow("Training load", "${(load?.ratio ?: 0.0).oneDecimal()}x")
-                    LoadBar(load?.ratio ?: 0.0)
-                    Text(state.note(load), style = RageType.BodyS, color = RageColors.Bone)
+                    PanelRow("Contributions", "${countUp(done?.count ?: 0)}/$goal")
+                    LoadBar(done?.ratio ?: 0.0)
+                    Text(state.note(done), style = RageType.BodyS, color = RageColors.Bone)
                 }
             }
         }
@@ -147,11 +145,11 @@ fun HomeScreen(
         item {
             Column(gutter.padding(top = 14.dp)) {
                 val monday = Streak.monday(today)
-                val done = loads.keys.count { it in monday..monday + 6 }
+                val trained = loads.keys.count { it in monday..monday + 6 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("This week", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.weight(1f))
-                    val goal = split?.daysPerWeek ?: profile?.weeklySessions ?: 4
-                    Text(if (done > goal) "$done days, goal was $goal" else "$done of $goal days", style = RageType.BodyM, color = RageColors.Bone)
+                    val planned = split?.daysPerWeek ?: profile?.weeklySessions ?: 4
+                    Text(if (trained > planned) "$trained days, goal was $planned" else "$trained of $planned days", style = RageType.BodyM, color = RageColors.Bone)
                 }
                 Row(Modifier.padding(top = 6.dp)) {
                     listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { i, label ->
@@ -160,16 +158,6 @@ fun HomeScreen(
                         val coming = d > today && split != null && split?.on(d) == null
                         WeekDay(label, trained = d in loads, shield = if (d in shields) true else if (coming) false else null, isToday = d == today, Modifier.weight(1f))
                     }
-                }
-            }
-        }
-        item {
-            Box(gutter.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-                when (state) {
-                    HomeState.READY, HomeState.FREE -> TextLink("Having a bad day?", onBadDay)
-                    HomeState.TRAINING, HomeState.DONE -> TextLink("Log something else", onLogOther)
-                    HomeState.REST_PLANNED, HomeState.REST_BAD_DAY -> TextLink("Train anyway", onOpenTrain)
-                    HomeState.NEW, HomeState.WEEK_OFF -> {}
                 }
             }
         }
@@ -192,10 +180,10 @@ private fun PanelRow(label: String, value: String) {
  */
 @Composable
 private fun HomeScene(streak: Int, level: Xp.Level, drawing: Int?, body: BodyScores?, line: String, calm: Boolean, today: Long) {
-    Scene(if (calm) Backdrop.Quarters else Backdrop.Battle, 372.dp) {
+    Scene(if (calm) Backdrop.Quarters else Backdrop.Battle, 372.dp, menu = true) {
         SceneTitle("RAGE", LocalDate.ofEpochDay(today).format(LongDate))
         StreakNumber(streak)
-        LevelBar(level, Modifier.align(Alignment.TopEnd).padding(end = 20.dp, top = 12.dp))
+        LevelBar(level, Modifier.align(Alignment.TopEnd).padding(end = 58.dp, top = 14.dp))
         val spot = Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = (-6).dp)
         if (drawing != null) SoldierPose(drawing, SOLDIER, spot) else if (body != null) HelmSoldierView(body, spot.height(SOLDIER))
         SpeechBubble(line, Modifier.align(Alignment.TopEnd).padding(end = 20.dp, top = 58.dp))
@@ -223,11 +211,8 @@ private fun BoxScope.StreakNumber(streak: Int) {
 
 @Composable
 private fun LevelBar(level: Xp.Level, modifier: Modifier) {
-    Column(modifier.width(156.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Level ${level.level}", style = RageType.CardTitle, color = RageColors.Bone, modifier = Modifier.weight(1f), maxLines = 1)
-            Text("${level.into} / ${level.needed} XP", style = RageType.BodyS, color = RageColors.Bone, maxLines = 1)
-        }
+    Column(modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Level ${level.level}", style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1)
         val fraction = countUp(level.fraction.toDouble(), 700).toFloat()
         Box(Modifier.fillMaxWidth().height(10.dp).background(RageColors.Void, CircleShape)) {
             if (fraction > 0.04f) Box(Modifier.fillMaxWidth(fraction).height(10.dp).background(RageColors.Bone, CircleShape))

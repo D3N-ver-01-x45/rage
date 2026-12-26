@@ -129,11 +129,8 @@ object Calc {
 
     // ---------- Days + heatmap ----------
 
-    /**
-     * Git-style contributions: anything you log on a day counts, no check-in needed.
-     * Each set is one contribution; a logged session (run, class, sport) counts 3.
-     */
-    fun contributions(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
+    /** For the badges, whose rules must not change: a set counts 1, a session 3. What the app shows is in [Contributions]. */
+    private fun badgePoints(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
         val out = HashMap<Long, Int>()
         lifts.forEach { out.merge(it.day, 1, Int::plus) }
         workouts.forEach { out.merge(it.day, 3, Int::plus) }
@@ -143,7 +140,7 @@ object Calc {
     /** For the badges, whose rules must not change: level 1..4 from the day's contributions, or the session intensity if that is higher. */
     fun activityLevels(workouts: List<Workout>, lifts: List<LiftSet>): Map<Long, Int> {
         val maxIntensity = workouts.groupBy { it.day }.mapValues { (_, l) -> l.maxOf { it.intensity } }
-        return contributions(workouts, lifts).mapValues { (day, n) ->
+        return badgePoints(workouts, lifts).mapValues { (day, n) ->
             val byCount = when {
                 n >= 13 -> 4
                 n >= 8 -> 3
@@ -167,17 +164,6 @@ object Calc {
     fun frequency(lifts: List<LiftSet>, today: Long): Map<Region, Int> {
         val hit = lifts.filter { it.day in today - 6..today }.mapNotNull { s -> Exercises.find(s.lift)?.let { s.day to it.primary.main } }.toSet()
         return Region.entries.associateWith { r -> hit.filter { it.second in r.muscles }.map { it.first }.distinct().size }
-    }
-
-    data class WeekMinutes(val monday: Long, val minutes: Int)
-
-    /** Session minutes per week (Monday to Sunday), oldest first. The last one is this week. */
-    fun weeklyMinutes(workouts: List<Workout>, today: LocalDate, weeks: Int): List<WeekMinutes> {
-        val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toEpochDay()
-        return List(weeks) { i ->
-            val monday = thisMonday - 7L * (weeks - 1 - i)
-            WeekMinutes(monday, workouts.filter { it.day in monday..monday + 6 }.sumOf { it.minutes })
-        }
     }
 
     data class HeatDay(val day: Long, val level: Int, val pr: Boolean, val future: Boolean, val rest: Boolean = false)

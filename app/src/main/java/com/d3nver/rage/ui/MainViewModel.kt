@@ -23,6 +23,8 @@ import com.d3nver.rage.domain.BodyScores
 import com.d3nver.rage.domain.BodyType
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.domain.Coach
+import com.d3nver.rage.domain.Contributions
+import com.d3nver.rage.domain.Intensity
 import com.d3nver.rage.domain.Ladders
 import com.d3nver.rage.domain.MascotStateEngine
 import com.d3nver.rage.domain.Reaction
@@ -183,6 +185,14 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
     }
 
     fun addWorkout(w: Workout) = viewModelScope.launch { db.workouts().insert(w) }
+    /** A run, a class or a day without sets: one tap, nothing to fill in. */
+    fun logActivity(type: String, name: String, onSaved: (undo: () -> Unit) -> Unit) = viewModelScope.launch {
+        val day = _today.value
+        val w = Workout(day = day, type = type, minutes = Contributions.QUICK_MINUTES, intensity = Intensity.MODERATE.level, notes = name)
+        val id = db.workouts().save(w)
+        db.restDays().delete(day, Streak.Rest.BAD_DAY.name)
+        onSaved { deleteWorkout(w.copy(id = id)) }
+    }
     fun deleteWorkout(w: Workout) = viewModelScope.launch { db.workouts().delete(w) }
 
     // ---------- the daily log ----------

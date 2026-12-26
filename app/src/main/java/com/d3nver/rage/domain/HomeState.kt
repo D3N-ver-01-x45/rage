@@ -40,18 +40,18 @@ fun HomeState.says(dayTitle: String, streak: Int, setsDone: Int, setsPlanned: In
     HomeState.WEEK_OFF -> "I don't feel like moving at all."
 }
 
-/** The line under the load bar. */
-fun HomeState.note(load: Load.DayLoad?): String = when (this) {
+/** The line under today's contributions. */
+fun HomeState.note(done: Contributions.Day?): String = when (this) {
     HomeState.REST_PLANNED -> "Rest day. Your streak is safe."
     HomeState.REST_BAD_DAY -> "Rest saved. Your streak is safe."
     HomeState.WEEK_OFF -> "One set wakes him up."
-    HomeState.TRAINING, HomeState.DONE -> when (load?.level) {
+    HomeState.TRAINING, HomeState.DONE -> when (done?.color) {
         Load.Level.LIGHT -> "A light day. Those count too."
-        Load.Level.STEADY -> "A steady day. Your usual is 1.0x."
-        Load.Level.USUAL -> "Right at your usual day."
-        Load.Level.HARD -> "A hard day. Your usual is 1.0x."
+        Load.Level.STEADY -> "A steady day."
+        Load.Level.USUAL -> "A full day for your level."
+        Load.Level.HARD -> "More than a full day."
         Load.Level.ALL_OUT -> "All out. Keep tomorrow light."
-        null -> "No training yet. No work, no mark."
+        null -> "Every set counts as one."
     }
-    else -> "No training yet. No work, no mark."
+    else -> "Every set counts as one."
 }

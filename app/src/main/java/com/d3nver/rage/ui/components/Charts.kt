@@ -223,36 +223,6 @@ fun TrendChart(points: List<Pair<Long, Double>>, modifier: Modifier = Modifier) 
     }
 }
 
-/** Minutes per week as solid bars that grow in. This week is bright. */
-@Composable
-fun WeekBars(weeks: List<Calc.WeekMinutes>, modifier: Modifier = Modifier) {
-    val grow = appearProgress(700, key = weeks)
-    val top = weeks.maxOf { it.minutes }.coerceAtLeast(1)
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-        weeks.forEachIndexed { i, w ->
-            val now = i == weeks.lastIndex
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    w.minutes.grouped(), style = RageType.NumberM.copy(fontSize = 13.sp), maxLines = 1,
-                    color = if (now) RageColors.Bone else RageColors.Ash,
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(4.dp + 62.dp * (w.minutes.toFloat() / top) * grow)
-                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                        .background(if (w.minutes == 0) RageColors.Ember else if (now) RageColors.Rage else RageColors.Maroon)
-                )
-                Text(
-                    if (now) "This wk" else LocalDate.ofEpochDay(w.monday).format(ShortDate),
-                    style = RageType.Caption.copy(fontSize = 12.sp), maxLines = 1,
-                    color = if (now) RageColors.Bone else RageColors.Ash,
-                )
-            }
-        }
-    }
-}
-
 /**
  * The honest chart for one exercise.
  * Red line = your real best set each session, ups AND downs.

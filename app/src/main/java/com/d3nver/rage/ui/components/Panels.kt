@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.d3nver.rage.domain.Intensity
+import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Load
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
@@ -108,7 +108,7 @@ fun LoadBar(ratio: Double, modifier: Modifier = Modifier) {
     val from = levels[i].from
     val to = levels.getOrNull(i + 1)?.from ?: (from + 0.8)
     val at = countUp((i + ((ratio - from) / (to - from)).coerceIn(0.0, 1.0)) / levels.size, 700).toFloat()
-    Canvas(modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = "${ratio.oneDecimal()} times your usual day" }) {
+    Canvas(modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = "${(ratio * 100).toInt()} percent of a full day" }) {
         val gap = 4.dp.toPx()
         val h = 10.dp.toPx()
         val w = (size.width - gap * (levels.size - 1)) / levels.size
@@ -123,41 +123,30 @@ fun LoadBar(ratio: Double, modifier: Modifier = Modifier) {
     }
 }
 
-// ---------- intensity matrix ----------
+// ---------- intensity ----------
 
-private val MatrixMinutes = listOf(15, 30, 45, 60, 90)
-
-/** How hard times how long, colored for you. Pass [mine] to outline the square your day landed on. */
+/** The five colors of a day and how many contributions each one takes. Today's color is outlined. */
 @Composable
-fun IntensityMatrix(usual: Int, modifier: Modifier = Modifier, mine: Pair<Intensity, Int>? = null) {
-    val column = mine?.let { (_, minutes) -> MatrixMinutes.minBy { abs(it - minutes) } }
-    val label = 74.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Intensity.entries.reversed().forEach { i ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(i.label, style = RageType.Chip, color = RageColors.Bone, maxLines = 1, modifier = Modifier.width(label))
-                MatrixMinutes.forEach { m ->
-                    val load = (m * Load.effortOf(i.level)).toInt()
-                    val level = Load.level(load, usual).level
-                    val here = mine?.first == i && m == column
-                    val shape = RoundedCornerShape(12.dp)
-                    Box(
-                        Modifier
-                            .weight(1f).height(48.dp)
-                            .then(if (here) Modifier.border(2.dp, RageColors.Bone, shape).padding(4.dp) else Modifier)
-                            .background(RageColors.Heat[level], if (here) RoundedCornerShape(8.dp) else shape)
-                            .semantics { if (here) contentDescription = "Your day: ${i.label}, about $m minutes" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("${(load.toDouble() / usual).oneDecimal()}x", style = RageType.Chip, color = RageColors.onHeat(level), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
-                    }
+fun IntensityScale(goal: Int, count: Int, modifier: Modifier = Modifier) {
+    val mine = if (count > 0) Load.level(count, goal) else null
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Load.Level.entries.forEach { l ->
+            val here = l == mine
+            val shape = RoundedCornerShape(12.dp)
+            Column(
+                Modifier.weight(1f).semantics(mergeDescendants = true) { if (here) contentDescription = "Today, $count contributions" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth().height(48.dp)
+                        .then(if (here) Modifier.border(2.dp, RageColors.Bone, shape).padding(4.dp) else Modifier)
+                        .background(RageColors.Heat[l.level], if (here) RoundedCornerShape(8.dp) else shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("${Contributions.from(l, goal)}+", style = RageType.NumberM.copy(fontSize = 17.sp), color = RageColors.onHeat(l.level), maxLines = 1, softWrap = false)
                 }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Spacer(Modifier.width(label))
-            MatrixMinutes.forEach {
-                Text("$it min", style = RageType.BodyS, color = RageColors.Ash, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(l.label, style = RageType.BodyS, color = RageColors.Bone, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
             }
         }
     }

@@ -17,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -38,15 +39,18 @@ import com.d3nver.rage.R
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
+/** Opens the options behind the three dots. */
+val LocalOptions = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** The painted backdrops the mascot stands in, one look per page. */
 enum class Backdrop { Battle, Track, Spotlight, Quarters, Tools }
 
 /**
  * The full-width picture at the top of a page. It reaches up behind the status
- * bar, and [content] is laid out in the [height] below it.
+ * bar, and [content] is laid out in the [height] below it. [menu] adds the three dots.
  */
 @Composable
-fun Scene(backdrop: Backdrop, height: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun Scene(backdrop: Backdrop, height: Dp, modifier: Modifier = Modifier, menu: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxWidth().clipToBounds()) {
         Canvas(Modifier.matchParentSize()) {
             when (backdrop) {
@@ -60,7 +64,14 @@ fun Scene(backdrop: Backdrop, height: Dp, modifier: Modifier = Modifier, content
         // a scene has a fixed height, so very large system fonts are capped inside it
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f))) {
-            Box(Modifier.fillMaxWidth().statusBarsPadding().height(height), content = content)
+            Box(Modifier.fillMaxWidth().statusBarsPadding().height(height)) {
+                content()
+                if (menu) {
+                    IconButton(LocalOptions.current, Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 6.dp).tourTarget("menu")) {
+                        Icon(painterResource(R.drawable.ic_more), "Options", tint = RageColors.Bone)
+                    }
+                }
+            }
         }
     }
 }

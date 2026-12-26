@@ -51,13 +51,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.R
 import com.d3nver.rage.domain.Exercises
 import com.d3nver.rage.domain.Intensity
+import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Load
 import com.d3nver.rage.domain.Muscle
 import com.d3nver.rage.domain.Science
 import com.d3nver.rage.domain.Splits
 import com.d3nver.rage.domain.Training
 import com.d3nver.rage.ui.MainViewModel
-import com.d3nver.rage.ui.components.IntensityMatrix
+import com.d3nver.rage.ui.components.IntensityScale
 import com.d3nver.rage.ui.components.Backdrop
 import com.d3nver.rage.ui.components.RageButton
 import com.d3nver.rage.ui.components.RageChip
@@ -105,7 +106,8 @@ fun LibraryScreen(
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now().toEpochDay() }
     val week = remember(lifts) { Load.volume(lifts, today - 6..today) }
-    val usual = remember(lifts, workouts) { Load.usual(Load.byDay(workouts, lifts), today) }
+    val done = remember(lifts, workouts) { Contributions.byDay(workouts, lifts)[today] }
+    val goal = done?.goal ?: remember(lifts, workouts) { Contributions.goalOn(today, workouts, lifts) }
     var muscle by rememberSaveable { mutableStateOf<Muscle?>(null) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -135,7 +137,7 @@ fun LibraryScreen(
                 muscleGrid("Isolation targets", "Aim at one part. The muscles around it still help a little.", Muscle.entries.filter { it.parent != null }, week, muscle, { muscle = it }, onLogLift)
             }
             LibraryTab.Science -> {
-                item { DayColors(usual) }
+                item { DayColors(goal, done?.count ?: 0) }
                 item {
                     Column(Gutter.padding(top = 28.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SectionTitle("The studies")
@@ -304,7 +306,7 @@ private fun DayPlan(weekday: String, day: Splits.Day?, onLogLift: (String) -> Un
         }
         if (day.muscles.isNotEmpty()) MuscleStrip(day.muscles, 156)
         if (day.exercises.isEmpty()) {
-            Text("Log this one as a session with the + button.", style = RageType.BodyM, color = RageColors.Ash, modifier = Gutter.padding(top = 8.dp))
+            Text("No sets to count. On the day, one button on Train marks it done.", style = RageType.BodyM, color = RageColors.Ash, modifier = Gutter.padding(top = 8.dp))
         } else {
             Text(
                 Training.plan(day).let { p -> "${p.size} exercises, ${p.sumOf { it.sets }} sets. Tap one to log a set." },
@@ -416,19 +418,19 @@ private fun MuscleDetail(m: Muscle, onLogLift: (String) -> Unit) {
 
 // ---------- science ----------
 
-/** The intensity matrix: how hard times how long, colored against your own usual day. */
+/** Where a day's color comes from. */
 @Composable
-private fun DayColors(usual: Int) {
+private fun DayColors(goal: Int, count: Int) {
     Column(Gutter.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionTitle("Intensity matrix")
+        SectionTitle("Intensity")
         Text(
-            "How hard times how long gives a day its color. This grid is tuned to you, and it shifts as your usual day changes.",
+            "Rage counts for you: one set is one contribution, and a run or class is one for every 5 minutes. Your level decides how many make a full day.",
             style = RageType.BodyM, color = RageColors.Bone, modifier = Modifier.padding(bottom = 6.dp),
         )
-        IntensityMatrix(usual)
+        IntensityScale(goal, count)
         Text(
-            "1.0x is your usual day from the last 4 weeks. Until you have ${Load.DAYS_TO_LEARN} training days in 4 weeks, Rage uses a starter value. " +
-                "Sets without a session count as ${Load.MINUTES_PER_SET} minutes each, and their effort comes from RIR: 0 left is 10, 1 left is 9, and so on.",
+            "A full day is 10 plus your level, and it stops growing at 20. These numbers are Rage's own picks. " +
+                "The coach looks at effort too: 0 reps left is 10, 1 left is 9, and so on.",
             style = RageType.BodyS, color = RageColors.Ash, modifier = Modifier.padding(top = 6.dp),
         )
     }

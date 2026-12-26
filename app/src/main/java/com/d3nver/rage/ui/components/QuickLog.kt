@@ -37,7 +37,7 @@ import com.d3nver.rage.ui.soldier.SoldierPose
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
 
-enum class QuickAction(val icon: RageIcon) { Train(RageIcon.Train), Food(RageIcon.Food), Weight(RageIcon.Scale), Workout(RageIcon.Run) }
+enum class QuickAction(val icon: RageIcon) { Train(RageIcon.Train), Food(RageIcon.Food), Weight(RageIcon.Scale) }
 
 /** One row of the + sheet: what it does and a line about it. */
 data class QuickItem(val action: QuickAction, val title: String, val hint: String)

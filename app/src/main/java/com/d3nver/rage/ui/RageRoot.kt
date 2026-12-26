@@ -44,12 +44,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.d3nver.rage.domain.Badges
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.domain.Coach
+import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Exercises
 import com.d3nver.rage.domain.Training
 import com.d3nver.rage.ui.components.BadgeUnlockBanner
 import com.d3nver.rage.ui.components.BottomNav
 import com.d3nver.rage.ui.components.Celebration
 import com.d3nver.rage.ui.components.CoachPopup
+import com.d3nver.rage.ui.components.LocalOptions
 import com.d3nver.rage.ui.components.LocalTour
 import com.d3nver.rage.ui.components.LocalUndo
 import com.d3nver.rage.ui.components.PrCelebration
@@ -61,18 +63,22 @@ import com.d3nver.rage.ui.components.Tab
 import com.d3nver.rage.ui.components.TourOverlay
 import com.d3nver.rage.ui.components.TourState
 import com.d3nver.rage.ui.components.oneDecimal
+import com.d3nver.rage.ui.screens.ActivityDialog
 import com.d3nver.rage.ui.screens.BadgesScreen
 import com.d3nver.rage.ui.screens.BodyweightMoves
 import com.d3nver.rage.ui.screens.DefaultLifts
 import com.d3nver.rage.ui.screens.HomeScreen
 import com.d3nver.rage.ui.screens.LibraryTab
 import com.d3nver.rage.ui.screens.LogSetDialog
+import com.d3nver.rage.ui.screens.Option
+import com.d3nver.rage.ui.screens.OptionsMenu
 import com.d3nver.rage.ui.screens.ProgressScreen
+import com.d3nver.rage.ui.screens.SoldierDialog
+import com.d3nver.rage.ui.screens.SwapDayDialog
 import com.d3nver.rage.ui.screens.Tool
 import com.d3nver.rage.ui.screens.ToolsScreen
 import com.d3nver.rage.ui.screens.TrainScreen
 import com.d3nver.rage.ui.screens.TrainingFlow
-import com.d3nver.rage.ui.screens.WorkoutDialog
 import com.d3nver.rage.ui.screens.bodyweightKeys
 import com.d3nver.rage.ui.theme.RageColors
 import java.time.LocalDate
@@ -100,7 +106,8 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
     var libraryTab by rememberSaveable { mutableStateOf(LibraryTab.Splits) }
     var openSplit by rememberSaveable { mutableStateOf<String?>(null) }
     var coach by remember { mutableStateOf<Coach.Advice?>(null) } // what the coach is saying right now
-    var logWorkout by remember { mutableStateOf(false) }
+    var optionsOpen by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<Option?>(null) } // an option that asks something first
     var celebration by remember { mutableStateOf<Celebration?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     // a log dialog the + menu asked for, picked up by the page that owns it
@@ -139,7 +146,7 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
         val today = LocalDate.now().toEpochDay()
         val next = advice.orEmpty().firstOrNull { it.urgent && prefs.getLong(COACH_SEEN + it.reason, 0) != today } ?: return@LaunchedEffect
         delay(900)
-        snapshotFlow { celebration == null && coach == null && !logWorkout && logSet == null && !menuOpen && pending == null && step == null }.first { it }
+        snapshotFlow { celebration == null && coach == null && !optionsOpen && asking == null && logSet == null && !menuOpen && pending == null && step == null }.first { it }
         prefs.edit().putLong(COACH_SEEN + next.reason, today).apply()
         coach = next
     }
@@ -182,13 +189,17 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
         }
     }
 
-    BackHandler(enabled = menuOpen) { menuOpen = false }
     BackHandler(enabled = tour.running) { finishTour() }
     BackHandler(enabled = showBadges) { showBadges = false }
     BackHandler(enabled = !showBadges && tab != Tab.Home) { tab = Tab.Home }
+    // registered last, so back closes these before it leaves a page
+    BackHandler(enabled = menuOpen) { menuOpen = false }
+    BackHandler(enabled = optionsOpen) { optionsOpen = false }
 
     val page: Page = if (showBadges) Page.Badges else Page.OfTab(tab)
     val training by vm.training.collectAsStateWithLifecycle()
+    val split by vm.split.collectAsStateWithLifecycle()
+    val lifts by vm.lifts.collectAsStateWithLifecycle()
     val weights by vm.weights.collectAsStateWithLifecycle()
 
     fun open(to: Tab) { showBadges = false; tab = to }
@@ -210,16 +221,32 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
         menuOpen = false
         when (action) {
             QuickAction.Train -> train()
-            QuickAction.Workout -> logWorkout = true
             QuickAction.Food -> { tool = Tool.Food; open(Tab.Tools); pending = action }
             QuickAction.Weight -> { tool = Tool.Body; open(Tab.Tools); pending = action }
         }
     }
 
+    fun pick(option: Option) {
+        optionsOpen = false
+        when (option) {
+            Option.BadDay -> vm.show(MainViewModel.Step.BadDay)
+            Option.SwapDay, Option.Activity, Option.Soldier -> asking = option
+            Option.MissedSet -> logSet = lifts.lastOrNull()?.lift ?: DefaultLifts.first()
+            Option.Medals -> showBadges = true
+            Option.Studies -> library(LibraryTab.Science)
+            Option.Tour -> replayTour()
+        }
+    }
+
+    /** One tap for work without sets. [name] is what the split calls it. */
+    fun didActivity(type: String, name: String = "") = vm.logActivity(type, name) { restore ->
+        undo("${name.ifBlank { type }} counted: ${Contributions.QUICK_MINUTES / 5} contributions", restore)
+    }
+
     /** From the library: log it right away as part of today. */
     fun logLift(name: String) { vm.addExercise(name); vm.show(MainViewModel.Step.LogSet(training?.list?.firstOrNull { it.move.name == name }?.move ?: Training.move(name))) }
 
-    CompositionLocalProvider(LocalUndo provides undo, LocalTour provides tour) {
+    CompositionLocalProvider(LocalUndo provides undo, LocalTour provides tour, LocalOptions provides { optionsOpen = true }) {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = RageColors.Void,
@@ -259,9 +286,7 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
                                 Tab.Home -> HomeScreen(
                                     vm,
                                     onTrain = ::train,
-                                    onOpenTrain = { open(Tab.Train) },
                                     onFinish = { vm.finishDay() },
-                                    onBadDay = { vm.show(MainViewModel.Step.BadDay) },
                                     onLogOther = { menuOpen = true },
                                     onOpenProgress = { open(Tab.Progress) },
                                     onOpenBody = { tool = Tool.Body; open(Tab.Tools) },
@@ -272,14 +297,13 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
                                     onSet = { vm.show(MainViewModel.Step.LogSet(it)) },
                                     onFinish = { vm.finishDay() },
                                     onSeeDay = { vm.show(MainViewModel.Step.DayDone) },
-                                    onBadDay = { vm.show(MainViewModel.Step.BadDay) },
-                                    onLogWorkout = { logWorkout = true },
+                                    onMarkDone = { didActivity(typeOf(it), it) },
                                     onOpenSplits = { library(LibraryTab.Splits) },
                                 )
-                                Tab.Progress -> ProgressScreen(vm, onLogSet = { logSet = it }, onOpenBadges = { showBadges = true })
+                                Tab.Progress -> ProgressScreen(vm)
                                 Tab.Tools -> ToolsScreen(
                                     vm, tool, { tool = it }, libraryTab, { libraryTab = it }, openSplit, { openSplit = it },
-                                    onLogLift = ::logLift, onReplayTour = replayTour,
+                                    onLogLift = ::logLift,
                                     openFoodLog = pending == QuickAction.Food, openWeightLog = pending == QuickAction.Weight,
                                     onLogOpened = { pending = null },
                                 )
@@ -296,6 +320,7 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
                     .background(Brush.verticalGradient(listOf(RageColors.Void.copy(alpha = 0.6f), Color.Transparent)))
             )
             QuickLogMenu(menuOpen, quickItems(training, weights.lastOrNull()?.kg), onPick = ::pick, onDismiss = { menuOpen = false })
+            OptionsMenu(vm, optionsOpen, onPick = ::pick, onDismiss = { optionsOpen = false })
             TrainingFlow(vm, onHome = { open(Tab.Home) })
             BadgeUnlockBanner(
                 banner, bannerVisible,
@@ -309,9 +334,15 @@ fun RageRoot(vm: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
         }
     }
 
-    if (logWorkout) WorkoutDialog(onDismiss = { logWorkout = false }, onSave = { vm.addWorkout(it) })
+    when (asking) {
+        Option.SwapDay -> split?.let { s ->
+            SwapDayDialog(s, training?.name.orEmpty(), { asking = null }) { vm.swapDay(it); asking = null; open(Tab.Train) }
+        }
+        Option.Activity -> ActivityDialog({ asking = null }) { didActivity(it); asking = null }
+        Option.Soldier -> SoldierDialog(vm) { asking = null }
+        else -> {}
+    }
     logSet?.let { lift ->
-        val lifts by vm.lifts.collectAsStateWithLifecycle()
         val options = (listOf(lift) + DefaultLifts + BodyweightMoves).distinctBy(Calc::liftKey)
         LogSetDialog(options, lift, bodyweightKeys(lifts), { logSet = null }) { set ->
             val best = lifts.filter { Calc.liftKey(it.lift) == Calc.liftKey(set.lift) }.maxOfOrNull(Calc::score)
@@ -336,8 +367,14 @@ private fun quickItems(training: Training.Today?, weight: Double?): List<QuickIt
         start,
         QuickItem(QuickAction.Food, "Add food", "Calories and protein"),
         QuickItem(QuickAction.Weight, "Log weight", weight?.let { "Last time ${it.oneDecimal()} kg" } ?: "Step on the scale"),
-        QuickItem(QuickAction.Workout, "Log a run or class", "Minutes and how hard it was"),
     )
+}
+
+/** The icon and type for a day of a split that has no sets. */
+private fun typeOf(day: String): String = when (day) {
+    "Easy run", "Intervals" -> "Run"
+    "Mobility" -> "Mobility"
+    else -> "Other"
 }
 
 private fun order(p: Page): Int = when (p) {

@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,15 +42,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.data.Workout
-import com.d3nver.rage.domain.Badges
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.domain.Exercises
-import com.d3nver.rage.domain.Intensity
-import com.d3nver.rage.domain.Load
+import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Streak
 import com.d3nver.rage.ui.MainViewModel
 import com.d3nver.rage.ui.components.Backdrop
-import com.d3nver.rage.ui.components.BadgeTile
 import com.d3nver.rage.ui.components.ConfirmDeleteDialog
 import com.d3nver.rage.ui.components.EmptyNote
 import com.d3nver.rage.ui.components.GoldBadge
@@ -69,10 +64,7 @@ import com.d3nver.rage.ui.components.ShortDate
 import com.d3nver.rage.ui.components.Stat
 import com.d3nver.rage.ui.components.StatStrip
 import com.d3nver.rage.ui.components.SwipeToDelete
-import com.d3nver.rage.ui.components.TextLink
-import com.d3nver.rage.ui.components.WeekBars
 import com.d3nver.rage.ui.components.countUp
-import com.d3nver.rage.ui.components.grouped
 import com.d3nver.rage.ui.components.oneDecimal
 import com.d3nver.rage.ui.lottie.LottieIcon
 import com.d3nver.rage.ui.lottie.RageIcon
@@ -85,7 +77,7 @@ val DefaultLifts = listOf("Squat", "Bench", "Deadlift", "OHP")
 val BodyweightMoves = listOf("Pull-ups", "Push-ups", "Burpees", "Dips")
 
 private enum class Metric(val label: String) { Top("Top set"), Volume("Volume") }
-private enum class History(val label: String) { All("All sets"), Lift("This lift"), Sessions("Sessions") }
+private enum class History(val label: String) { All("Everything"), Lift("This lift") }
 
 /** Exercises that count reps instead of kilos: the ones you logged that way and the ones the library knows. */
 fun bodyweightKeys(lifts: List<LiftSet>): Set<String> =
@@ -94,14 +86,13 @@ fun bodyweightKeys(lifts: List<LiftSet>): Set<String> =
         Exercises.all.filter { it.bodyweight }.map { Calc.liftKey(it.name) }
             .filter { k -> lifts.none { Calc.liftKey(it.lift) == k && !it.bodyweight } }).toSet()
 
-/** Am I getting stronger? Your days, how often you train each part, every lift, and the log behind it all. */
+/** Am I getting stronger? Your days, how often you train each part, every lift, and the log behind it all. Extras like medals are in the menu. */
 @Composable
-fun ProgressScreen(vm: MainViewModel, onLogSet: (String) -> Unit, onOpenBadges: () -> Unit) {
+fun ProgressScreen(vm: MainViewModel) {
     val today by vm.today.collectAsStateWithLifecycle()
     val lifts by vm.lifts.collectAsStateWithLifecycle()
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val rests by vm.rests.collectAsStateWithLifecycle()
-    val badges by vm.badges.collectAsStateWithLifecycle()
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var metric by rememberSaveable { mutableStateOf(Metric.Top) }
     var history by rememberSaveable { mutableStateOf(History.All) }
@@ -110,12 +101,12 @@ fun ProgressScreen(vm: MainViewModel, onLogSet: (String) -> Unit, onOpenBadges: 
     var sessionToDelete by remember { mutableStateOf<Workout?>(null) }
     val undo = LocalUndo.current
 
-    val loads = remember(workouts, lifts) { Load.byDay(workouts, lifts) }
+    val loads = remember(workouts, lifts) { Contributions.byDay(workouts, lifts) }
     val shields = remember(rests) { rests.map { it.day }.toSet() }
     val prIds = remember(lifts) { Calc.prSetIds(lifts) }
     val prDays = remember(lifts, prIds) { lifts.filter { it.id in prIds }.map { it.day }.toSet() }
     val heat = remember(loads, prDays, shields, today) {
-        Calc.heatmap(LocalDate.ofEpochDay(today), 20, loads.mapValues { it.value.level.level }, prDays, shields)
+        Calc.heatmap(LocalDate.ofEpochDay(today), 20, loads.mapValues { it.value.color.level }, prDays, shields)
     }
     val frequency = remember(lifts, today) { Calc.frequency(lifts, today) }
 
@@ -134,13 +125,11 @@ fun ProgressScreen(vm: MainViewModel, onLogSet: (String) -> Unit, onOpenBadges: 
         }.sortedBy { it.first }
     }
     val avg30 = points.filter { it.first > today - 30 }.map { it.second }.takeIf { it.isNotEmpty() }?.average()
-    val setDays = remember(lifts, history, selected) {
-        lifts.asReversed().filter { history != History.Lift || Calc.liftKey(it.lift) == Calc.liftKey(selected) }.take(60).groupBy { it.day }.toList()
-    }
+    val entries = remember(lifts, workouts, history, selected) { log(lifts, workouts, if (history == History.Lift) selected else null) }
     val gutter = Modifier.padding(horizontal = 16.dp)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Scene(Backdrop.Tools, 124.dp) { SceneTitle("PROGRESS", "Am I getting stronger?") } }
+        item { Scene(Backdrop.Tools, 124.dp, menu = true) { SceneTitle("PROGRESS", "Am I getting stronger?") } }
         item {
             Column(gutter, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Training days", trailing = "Last 20 weeks")
@@ -195,35 +184,23 @@ fun ProgressScreen(vm: MainViewModel, onLogSet: (String) -> Unit, onOpenBadges: 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     History.entries.forEach { h -> RageChip(h.label, h == history) { history = h } }
                 }
-                TextLink("Add a set by hand, or for another day", { onLogSet(selected) }, Modifier.fillMaxWidth())
             }
         }
-        if (history == History.Sessions) {
-            if (workouts.isEmpty()) item { EmptyNote("No sessions yet. Finish a day and it lands here.") }
-            else item { WeekBars(remember(workouts, today) { Calc.weeklyMinutes(workouts, LocalDate.ofEpochDay(today), 6) }, gutter.padding(vertical = 12.dp)) }
-            itemsIndexed(workouts, key = { _, w -> "session-${w.id}" }) { i, w ->
+        if (entries.isEmpty()) item { EmptyNote("Nothing here yet. Your first set starts it.") }
+        entries.forEach { (day, sets, sessions) ->
+            item(key = "day-$day") { CommitDayHeader(day, sets.size + sessions.sumOf(Contributions::ofSession), Modifier.animateItem()) }
+            items(sessions, key = { "session-${it.id}" }) { w ->
                 SwipeToDelete(
-                    onDelete = { vm.deleteWorkout(w); undo("${w.type} deleted") { vm.addWorkout(w) } },
+                    onDelete = { vm.deleteWorkout(w); undo("${w.title()} deleted") { vm.addWorkout(w) } },
                     modifier = Modifier.animateItem(),
-                ) {
-                    SessionRow(w, loads[w.day]?.let { Load.level(Load.ofSession(w), it.usual).level } ?: 1, today, first = i == 0, last = i == workouts.lastIndex) { sessionToDelete = w }
-                }
+                ) { SessionRow(w, isLastOfDay = sets.isEmpty() && w == sessions.last()) { sessionToDelete = w } }
             }
-        } else {
-            if (setDays.isEmpty()) item { EmptyNote("Nothing here yet. Your first set starts it.") }
-            setDays.forEach { (day, sets) ->
-                item(key = "day-$day") { CommitDayHeader(day, sets.size, Modifier.animateItem()) }
-                items(sets, key = { it.id }) { s ->
-                    SwipeToDelete(
-                        onDelete = { vm.deleteLift(s); undo("${Exercises.title(s.lift)} set deleted") { vm.restoreLift(s) } },
-                        modifier = Modifier.animateItem(),
-                    ) { CommitRow(s, trends[s.id], isLastOfDay = s == sets.last()) { setToDelete = s } }
-                }
+            items(sets, key = { it.id }) { s ->
+                SwipeToDelete(
+                    onDelete = { vm.deleteLift(s); undo("${Exercises.title(s.lift)} set deleted") { vm.restoreLift(s) } },
+                    modifier = Modifier.animateItem(),
+                ) { CommitRow(s, trends[s.id], isLastOfDay = s == sets.last()) { setToDelete = s } }
             }
-        }
-        item {
-            val all = badges.orEmpty()
-            if (all.isNotEmpty()) Box(Modifier.padding(top = 24.dp)) { MedalWall(all, onOpenBadges) }
         }
     }
 
@@ -264,7 +241,7 @@ private fun CommitDayHeader(day: Long, count: Int, modifier: Modifier = Modifier
             LocalDate.ofEpochDay(day).format(LongDate),
             style = RageType.Label, color = RageColors.Bone, modifier = Modifier.weight(1f),
         )
-        Text("$count ${if (count == 1) "set" else "sets"}", style = RageType.BodyS, color = RageColors.Ash)
+        Text("$count ${if (count == 1) "contribution" else "contributions"}", style = RageType.BodyS, color = RageColors.Ash)
     }
 }
 
@@ -280,22 +257,7 @@ private fun CommitRow(s: LiftSet, trend: Calc.SetTrend?, isLastOfDay: Boolean, o
             .padding(start = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // timeline rail
-        Box(Modifier.width(28.dp).height(54.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .width(2.dp)
-                    .height(if (isLastOfDay) 27.dp else 54.dp)
-                    .align(Alignment.TopCenter)
-                    .background(RageColors.Scar)
-            )
-            Box(
-                Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(if (isPr) RageColors.Gold else RageColors.Rage)
-            )
-        }
+        Rail(if (isPr) RageColors.Gold else RageColors.Rage, isLastOfDay)
         Column(Modifier.weight(1f)) {
             Text(Exercises.title(s.lift), style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1)
             Text(
@@ -314,98 +276,70 @@ private fun CommitRow(s: LiftSet, trend: Calc.SetTrend?, isLastOfDay: Boolean, o
     }
 }
 
-
-/** One stop on the timeline. The disc goes from yellow to red with the load of the session. */
+/** A run or class on the same timeline. */
 @Composable
-private fun SessionRow(w: Workout, level: Int, today: Long, first: Boolean, last: Boolean, onClick: () -> Unit) {
-    val date = if (w.day == today) "today" else LocalDate.ofEpochDay(w.day).format(ShortDate)
-    Box(Modifier.background(RageColors.Void).clickable(onClick = onClick)) {
-        Canvas(Modifier.matchParentSize()) {
-            val x = 38.dp.toPx()
-            val top = if (first) size.height / 2 else 0f
-            val bottom = if (last) size.height / 2 else size.height
-            drawLine(RageColors.Scar, Offset(x, top), Offset(x, bottom), 2.dp.toPx())
+private fun SessionRow(w: Workout, isLastOfDay: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(RageColors.Void).clickable(onClick = onClick).padding(start = 10.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Rail(RageColors.Rage, isLastOfDay)
+        Column(Modifier.weight(1f)) {
+            Text(w.title(), style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${w.minutes} min, counts as ${Contributions.ofSession(w)}", style = RageType.BodyS, color = RageColors.Ash, maxLines = 1)
         }
-        Row(
-            Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                Modifier.size(44.dp).background(RageColors.Heat[level], CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { LottieIcon(RageIcon.forWorkout(w.type), null, RageColors.onHeat(level)) }
-            Column(Modifier.weight(1f)) {
-                Text(w.type, style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1)
-                Text(
-                    listOf(Intensity.of(w.intensity).label, date, w.notes).filter { it.isNotBlank() }.joinToString(", "),
-                    style = RageType.BodyS, color = RageColors.Ash, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("${w.minutes}", style = RageType.NumberM, color = RageColors.Bone)
-                Text("min", style = RageType.BodyS, color = RageColors.Ash)
-            }
-        }
+        LottieIcon(RageIcon.forWorkout(w.type), null, RageColors.Bone, size = 24.dp)
     }
 }
 
+/** "Pilates" when the split called it that, else the type. */
+private fun Workout.title(): String = if (type == "Other" && notes.isNotBlank()) notes else type
+
+/** The line down the history with a dot for this entry. */
 @Composable
-private fun MedalWall(badges: List<Badges.Badge>, onOpen: () -> Unit) {
-    // latest earned first, then the ones you're closest to
-    val shown = remember(badges) {
-        badges.sortedWith(compareByDescending<Badges.Badge> { it.earned }.thenByDescending { it.fraction }).take(4)
+private fun Rail(dot: Color, isLastOfDay: Boolean) {
+    Box(Modifier.width(28.dp).height(54.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(2.dp).height(if (isLastOfDay) 27.dp else 54.dp).align(Alignment.TopCenter).background(RageColors.Scar))
+        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
     }
-    val next = remember(badges) { badges.filter { !it.earned }.maxByOrNull { it.fraction } }
-    Column(Modifier.fillMaxWidth().background(RageColors.Coal).padding(horizontal = 12.dp, vertical = 14.dp)) {
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Medal wall", style = RageType.H1, color = RageColors.Bone, modifier = Modifier.weight(1f))
-            Text(
-                "See all ${badges.size}", style = RageType.Label, color = RageColors.Bone,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpen).padding(12.dp),
-            )
-        }
-        Row(Modifier.fillMaxWidth()) {
-            shown.forEach { b -> BadgeTile(b, Modifier.weight(1f), onClick = onOpen) }
-        }
-        if (next != null) {
-            Text(
-                "Next medal: ${next.title}, ${next.progress.coerceAtMost(next.goal).grouped()} of ${next.goal.grouped()}.",
-                style = RageType.Label, color = RageColors.Bone, modifier = Modifier.padding(start = 4.dp, top = 12.dp),
-            )
-        }
-    }
+}
+
+private data class LogDay(val day: Long, val sets: List<LiftSet>, val sessions: List<Workout>)
+
+/** The last 60 sets, newest day first, with the runs and classes in between. [lift] keeps only that exercise. */
+private fun log(lifts: List<LiftSet>, workouts: List<Workout>, lift: String?): List<LogDay> {
+    val sets = lifts.asReversed().filter { lift == null || Calc.liftKey(it.lift) == Calc.liftKey(lift) }.take(60).groupBy { it.day }
+    val oldest = if (sets.values.sumOf { it.size } < 60) Long.MIN_VALUE else sets.keys.min()
+    // the session of a finished day is its sets again, so those stay out
+    val trained = lifts.map { it.day }.toSet()
+    val sessions = if (lift != null) emptyMap()
+        else workouts.filter { it.day >= oldest && (it.type != "Strength" || it.day !in trained) }.take(60).groupBy { it.day }
+    return (sets.keys + sessions.keys).sortedDescending().map { LogDay(it, sets[it].orEmpty(), sessions[it].orEmpty()) }
 }
 
 /** The day you tapped on the map: a swatch of its color and everything you logged. */
 @Composable
-private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, prIds: Set<Long>, load: Load.DayLoad?, rested: Boolean) {
-    val count = sets.size + sessions.size
+private fun DayDetail(day: Long, sessions: List<Workout>, sets: List<LiftSet>, prIds: Set<Long>, done: Contributions.Day?, rested: Boolean) {
+    val count = done?.count ?: 0
     val hasPr = sets.any { it.id in prIds }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier.padding(top = 3.dp).size(28.dp).clip(RoundedCornerShape(8.dp))
-                .background(RageColors.Heat[load?.level?.level ?: 0])
+                .background(RageColors.Heat[done?.color?.level ?: 0])
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 LocalDate.ofEpochDay(day).format(LongDate) + ": " + when {
                     count == 0 -> "rest"
-                    count == 1 -> "1 entry"
-                    else -> "$count entries"
+                    count == 1 -> "1 contribution"
+                    else -> "$count contributions"
                 } + if (hasPr) ", new PR" else "",
                 style = RageType.Label, color = RageColors.Bone,
             )
-            if (load != null) {
-                Text(
-                    "${load.level.label}: about ${load.minutes} min at effort ${load.effort.oneDecimal()} of 10, " +
-                        if (load.learning) "still learning your usual day" else "${load.ratio.oneDecimal()}x your usual day",
-                    style = RageType.BodyS, color = RageColors.Bone,
-                )
-            }
+            if (done != null) Text("${done.color.label}. A full day was ${done.goal} at your level then.", style = RageType.BodyS, color = RageColors.Bone)
             if (count == 0) Text(if (rested) "Rest shield. The streak went on." else "Nothing logged.", style = RageType.BodyS, color = RageColors.Ash)
-            sessions.forEach { w ->
-                Text("${w.type}, ${w.minutes} min, ${Intensity.of(w.intensity).label}", style = RageType.BodyS, color = RageColors.Ash)
+            sessions.filter { it.type != "Strength" || sets.isEmpty() }.forEach { w ->
+                Text("${w.title()}, ${w.minutes} min", style = RageType.BodyS, color = RageColors.Ash)
             }
             // one line per exercise, like a commit summary
             sets.groupBy { Calc.liftKey(it.lift) }.values.forEach { group ->

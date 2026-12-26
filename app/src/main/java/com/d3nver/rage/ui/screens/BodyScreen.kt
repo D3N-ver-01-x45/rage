@@ -57,7 +57,6 @@ import java.time.LocalDate
 fun BodyScreen(
     vm: MainViewModel,
     header: @Composable () -> Unit,
-    onReplayTour: () -> Unit = {},
     openLog: Boolean = false,
     onLogOpened: () -> Unit = {},
 ) {
@@ -164,22 +163,6 @@ fun BodyScreen(
                     )
                     saved = true
                 })
-            }
-        }
-        item {
-            Column(gutter.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionTitle("Your soldier")
-                Text("Pick the body you started from. From there he changes with what you log.", style = RageType.BodyS, color = RageColors.Ash)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BodyType.entries.forEach { t ->
-                        RageChip(t.label, pick.soldier?.bodyType == t.name) { vm.pickBody(t, heightN ?: profile?.heightCm, null) }
-                    }
-                }
-            }
-        }
-        item {
-            TextButton(onClick = onReplayTour, modifier = Modifier.fillMaxWidth()) {
-                Text("Replay the quick tour", color = RageColors.Ash)
             }
         }
         item { SectionTitle("Weigh-ins", gutter.padding(top = 8.dp, bottom = 4.dp)) }

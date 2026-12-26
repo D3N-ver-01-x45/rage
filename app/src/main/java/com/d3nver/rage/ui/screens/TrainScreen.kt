@@ -68,27 +68,26 @@ fun TrainScreen(
     onSet: (Training.Move) -> Unit,
     onFinish: () -> Unit,
     onSeeDay: () -> Unit,
-    onBadDay: () -> Unit,
-    onLogWorkout: () -> Unit,
+    /** For a day without sets, like cardio. */
+    onMarkDone: (String) -> Unit,
     onOpenSplits: () -> Unit,
 ) {
     val lifts by vm.lifts.collectAsStateWithLifecycle()
     val workouts by vm.workouts.collectAsStateWithLifecycle()
-    val rests by vm.rests.collectAsStateWithLifecycle()
     val split by vm.split.collectAsStateWithLifecycle()
     val t = vm.training.collectAsStateWithLifecycle().value ?: return
     var adding by remember { mutableStateOf(false) }
-    var swapping by remember { mutableStateOf(false) }
 
     val trained = remember(workouts, lifts) { Load.byDay(workouts, lifts).keys }
     val planned = split?.days?.firstOrNull { it.name == t.name }
     val rest = split != null && planned == null && t.list.isEmpty()
     val title = if (rest) "Rest day" else Training.title(t.name)
+    val noSets = planned != null && planned.exercises.isEmpty()
     val gutter = Modifier.padding(horizontal = 16.dp)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Scene(Backdrop.Track, 232.dp) {
+            Scene(Backdrop.Track, 232.dp, menu = true) {
                 SceneTitle("TRAIN", split?.let { it.name + (it.numberOn(t.day)?.let { n -> ", day $n of ${it.daysPerWeek}" } ?: "") } ?: "No split picked yet")
                 SoldierPose(if (rest) 11 else SoldierLook.training(split), 222.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp))
             }
@@ -104,8 +103,9 @@ fun TrainScreen(
             item {
                 Text(
                     when {
-                        rest -> "Your streak is safe today. Eat, sleep, come back tomorrow. If you want to train anyway, swap the day or add an exercise."
-                        planned != null -> "No sets today. Do it, then log how long it took."
+                        rest -> "Your streak is safe today. Eat, sleep, come back tomorrow. If you want to train anyway, add an exercise, or pick another day in the menu at the top."
+                        noSets && t.day in trained -> "${t.name} is done and counted. See you tomorrow."
+                        noSets -> "No sets to count today. Do it, then tap the button."
                         else -> "Add an exercise and log your first set. That starts the day."
                     },
                     style = RageType.BodyM, color = RageColors.Bone, modifier = gutter.padding(vertical = 6.dp),
@@ -122,7 +122,7 @@ fun TrainScreen(
             val next = t.next
             val button = gutter.padding(top = 12.dp)
             when {
-                planned != null && planned.exercises.isEmpty() && t.list.isEmpty() -> RageButton("LOG ${t.name.uppercase()}", onLogWorkout, button, iconRes = null)
+                noSets && t.list.isEmpty() && t.day !in trained -> RageButton("${t.name.uppercase()} IS DONE", { onMarkDone(t.name) }, button, iconRes = null)
                 t.finished -> RageButton("SEE YOUR DAY", onSeeDay, button, iconRes = null)
                 next != null -> RageButton(if (t.setsDone == 0) "START FIRST SET" else "NEXT SET", { onSet(next.move) }, button, iconRes = null)
                 t.running -> RageButton("FINISH ${title.uppercase()}", onFinish, button, iconRes = null)
@@ -132,19 +132,12 @@ fun TrainScreen(
         item {
             Row(gutter.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (t.list.isNotEmpty()) TextLink("Add exercise", { adding = true })
-                if (split != null && t.log == null) TextLink("Swap day", { swapping = true })
                 if (t.running && t.next != null) TextLink("Finish day", onFinish)
             }
-        }
-        if (t.day !in trained && !rest && rests.none { it.day == t.day }) {
-            item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextLink("Having a bad day?", onBadDay) } }
         }
     }
 
     if (adding) AddExerciseDialog(lifts, t.list.map { it.move.name }, { adding = false }) { name -> adding = false; vm.addExercise(name); onSet(Training.move(name)) }
-    split?.let { s ->
-        if (swapping) SwapDayDialog(s, t.name, { swapping = false }) { vm.swapDay(it); swapping = false }
-    }
 }
 
 /** One exercise on the route. Its number lights up when it is next and turns into a check when it is done. */
@@ -230,7 +223,7 @@ private fun AddExerciseDialog(lifts: List<LiftSet>, onList: List<String>, onDism
 }
 
 @Composable
-private fun SwapDayDialog(split: Splits.Split, now: String, onDismiss: () -> Unit, onPick: (Splits.Day) -> Unit) {
+internal fun SwapDayDialog(split: Splits.Split, now: String, onDismiss: () -> Unit, onPick: (Splits.Day) -> Unit) {
     var picked by remember { mutableStateOf(split.days.firstOrNull { it.name == now }) }
     RageDialog("Train another day", onDismiss, "TRAIN THIS", picked != null, { picked?.let(onPick) }) {
         Text("Only for today. Tomorrow goes on as planned.", style = RageType.BodyM, color = RageColors.Ash)
