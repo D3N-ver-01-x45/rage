@@ -1,5 +1,7 @@
 package com.d3nver.rage.ui.screens
 
+import com.d3nver.rage.domain.Ladders
+import com.d3nver.rage.data.LiftSet
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -95,7 +97,8 @@ fun LibraryScreen(
     val open = Splits.find(openSplit)
     if (open != null) {
         BackHandler { onOpenSplit(null) }
-        SplitPage(open, followed?.id == open.id, onBack = { onOpenSplit(null) }, onFollow = vm::followSplit, onLogLift = onLogLift)
+        val lifts by vm.lifts.collectAsStateWithLifecycle()
+        SplitPage(open, followed?.id == open.id, lifts, { onOpenSplit(null) }, vm::followSplit, onLogLift, onOpenSplit)
         return
     }
     val lifts by vm.lifts.collectAsStateWithLifecycle()
@@ -122,7 +125,10 @@ fun LibraryScreen(
                         style = RageType.BodyM, color = RageColors.Bone, modifier = Gutter.padding(top = 8.dp, bottom = 12.dp),
                     )
                 }
-                items(Splits.all, key = { it.id }) { s -> SplitRow(s, s.id == followed?.id) { onOpenSplit(s.id) } }
+                for ((title, splits) in listOf("No gym needed" to Splits.all.filter { it.noGym }, "In the gym" to Splits.all.filterNot { it.noGym })) {
+                    item(key = title) { SectionTitle(title, Gutter.padding(top = 14.dp, bottom = 4.dp)) }
+                    items(splits, key = { it.id }) { s -> SplitRow(s, s.id == followed?.id) { onOpenSplit(s.id) } }
+                }
             }
             LibraryTab.Muscles -> {
                 muscleGrid("Muscle groups", "Sets in the last 7 days. Helpers count half.", Muscle.entries.filter { it.parent == null }, week, muscle, { muscle = it }, onLogLift)
@@ -173,7 +179,11 @@ private fun SplitRow(s: Splits.Split, followed: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SplitPage(s: Splits.Split, followed: Boolean, onBack: () -> Unit, onFollow: (String?) -> Unit, onLogLift: (String) -> Unit) {
+private fun SplitPage(
+    s: Splits.Split, followed: Boolean, lifts: List<LiftSet>,
+    onBack: () -> Unit, onFollow: (String?) -> Unit, onLogLift: (String) -> Unit, onOpen: (String) -> Unit,
+) {
+    val tomorrow = remember { LocalDate.now().toEpochDay() + 1 } // what you cleared today shows right away
     val todayIndex = remember { LocalDate.now().dayOfWeek.ordinal }
     var picked by rememberSaveable(s.id) { mutableStateOf(if (s.week[todayIndex] != null) todayIndex else s.week.indexOfFirst { it != null }) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -215,7 +225,34 @@ private fun SplitPage(s: Splits.Split, followed: Boolean, onBack: () -> Unit, on
                 }
             }
         }
-        item { DayPlan(WeekNames[picked], s.week[picked], onLogLift) }
+        item { DayPlan(WeekNames[picked], s.week[picked]?.let { Ladders.climb(it, lifts, tomorrow) }, onLogLift) }
+        if (s.ladders.isNotEmpty()) {
+            item {
+                Column(Gutter.padding(top = 26.dp, bottom = 4.dp)) {
+                    SectionTitle("Your ladders")
+                    Text(
+                        "Reach the target in ${Ladders.SETS_TO_CLEAR} sets on one day and the next step moves into your list. Too hard? It steps back by itself.",
+                        style = RageType.BodyM, color = RageColors.Bone, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            items(s.ladders, key = { it.first.name }) { (ladder, start) -> LadderRow(ladder, Ladders.current(start, lifts, tomorrow)) }
+        }
+        Splits.find(s.next)?.let { next ->
+            item {
+                Row(
+                    Gutter.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(RageColors.Maroon).clickable { onOpen(next.id) }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    LottieIcon(RageIcon.forSplit(next.id), null, RageColors.Bone, size = 40.dp, plays = 1)
+                    Column(Modifier.weight(1f)) {
+                        Text("Next: ${next.name}", style = RageType.H1, color = RageColors.Bone)
+                        Text(next.tagline, style = RageType.BodyS, color = RageColors.Bone)
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron_right), null, tint = RageColors.Bone)
+                }
+            }
+        }
         item {
             Column(
                 Modifier.padding(top = 24.dp).fillMaxWidth().background(RageColors.MaroonDeep).padding(horizontal = 16.dp, vertical = 18.dp),
@@ -231,6 +268,29 @@ private fun SplitPage(s: Splits.Split, followed: Boolean, onBack: () -> Unit, on
                 )
             }
         }
+    }
+}
+
+/** Every step of one ladder: passed, where you are, still to come. */
+@Composable
+private fun LadderRow(ladder: Ladders.Ladder, current: String) {
+    val at = ladder.steps.indexOfFirst { it.name == current }
+    val step = ladder.steps[at]
+    Column(Gutter.fillMaxWidth().padding(vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(ladder.name, style = RageType.BodyS, color = RageColors.Ash, modifier = Modifier.weight(1f))
+            Text("Step ${at + 1} of ${ladder.steps.size}", style = RageType.BodyS, color = RageColors.Ash)
+        }
+        Text("${step.name}, ${step.reps}${if (Training.isTimed(step.name)) " s" else " reps"}", style = RageType.CardTitle, color = RageColors.Bone)
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ladder.steps.indices.forEach { i ->
+                Box(Modifier.weight(1f).height(8.dp).background(if (i < at) RageColors.Bone else if (i == at) RageColors.Rage else RageColors.Scar, CircleShape))
+            }
+        }
+        Text(
+            ladder.steps.getOrNull(at + 1)?.let { "Then ${it.name}" } ?: "Top of the ladder. Add reps or a loaded backpack.",
+            style = RageType.BodyS, color = RageColors.Ash,
+        )
     }
 }
 

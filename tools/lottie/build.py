@@ -108,6 +108,18 @@ def icons():
 def splits():
     """One symbol per training split. All original shapes: the bat is just a bat."""
     icon("split_full_body", [group([shape(circle(12, 4.6, 2), stroke(BONE, 2)), ln("M12 9V14.5 M6.5 10H17.5 M12 14.5L8 21 M12 14.5L16 21")], **about(12, 21, s=POP))])
+    icon("split_home", [
+        ln("M3 11L12 3.5L21 11 M5.5 9.5V20.5H18.5V9.5"),
+        ln("M9 12.5V17.5 M15 12.5V17.5 M9 15H15", p={0: (12, 15), 9: (12, 13.4), 16: (12, 15.6), 24: (12, 15)}, a=(12, 15), r=wiggle(10)),
+    ])
+    # someone on a pull-up bar, with one dot per level
+    for level in (1, 2, 3):
+        icon(f"split_calis_{level}", [
+            ln("M3 3.5H21"),
+            group([shape(circle(12, 8, 1.9), stroke(BONE, 2)), ln("M7.5 3.5L9.5 10.5H14.5L16.5 3.5 M12 10.5V14 M12 14L10 18 M12 14L14 18", 1.8)],
+                  p={0: (0, 0), 8: (0, -1.6), 16: (0, .5), 24: (0, 0)}),
+            *[shape(circle(12 + (i - (level - 1) / 2) * 5, 21.6, 1.3), fill(BONE)) for i in range(level)],
+        ])
     icon("split_upper_lower", [
         ln("M4 12H20"),
         ln("M12 9V3 M8.5 6.2L12 3L15.5 6.2", p={0: (0, 0), 8: (0, -1.6), 16: (0, .6), 24: (0, 0)}),

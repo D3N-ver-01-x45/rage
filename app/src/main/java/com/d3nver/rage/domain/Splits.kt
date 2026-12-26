@@ -9,7 +9,13 @@ import java.time.LocalDate
  */
 object Splits {
 
-    data class Day(val name: String, val muscles: List<Muscle>, val exercises: List<String>)
+    data class Day(
+        val name: String, val muscles: List<Muscle>, val exercises: List<String>,
+        /** Bodyweight days: each exercise is where you start on its ladder, see [Ladders]. */
+        val ladders: Boolean = false,
+        /** Sets per exercise on a ladder day. */
+        val sets: Int = 3,
+    )
 
     data class Split(
         val id: String,
@@ -19,10 +25,16 @@ object Splits {
         val week: List<Day?>,
         val bestFor: String,
         val note: String,
+        val noGym: Boolean = false,
+        /** The split that comes after this one. */
+        val next: String? = null,
     ) {
         val daysPerWeek: Int get() = week.count { it != null }
         /** The different days, in the order they come. */
         val days: List<Day> get() = week.filterNotNull().distinct()
+        /** The ladders you climb here, with the step each one starts on. */
+        val ladders: List<Pair<Ladders.Ladder, String>> get() =
+            days.filter { it.ladders }.flatMap { it.exercises }.mapNotNull { e -> Ladders.find(e)?.let { it to e } }.distinctBy { it.first }
         fun on(epochDay: Long): Day? = week[LocalDate.ofEpochDay(epochDay).dayOfWeek.ordinal]
         /** Which training day of the week it is, from 1, or null on a rest day. */
         fun numberOn(epochDay: Long): Int? =
@@ -57,7 +69,49 @@ object Splits {
     private val pushAll = Day("Push, legs too", listOf(Quads, Chest, Shoulders, Triceps), listOf("Squat", "Bench", "OHP", "Leg Extension", "Triceps Pushdown"))
     private val pullAll = Day("Pull, legs too", listOf(Hamstrings, Lats, MidBack, RearDelts, Biceps), listOf("Romanian Deadlift", "Pull-ups", "Barbell Row", "Leg Curl", "Face Pull", "Barbell Curl"))
 
+    private fun climb(name: String, muscles: List<Muscle>, vararg from: String, sets: Int = 3) = Day(name, muscles, from.toList(), ladders = true, sets = sets)
+    private val homeA = climb("Home A", listOf(Quads, Chest, MidBack, Abs), "Chair Squat", "Incline Push-ups", "Bent-Knee Row", "Plank")
+    private val homeB = climb("Home B", listOf(Glutes, Chest, MidBack, Calves), "Glute Bridge", "Incline Push-ups", "Bent-Knee Row", "Bodyweight Calf Raise")
+    private val homeC = climb("Home C", listOf(Quads, FrontDelts, Glutes, Abs), "Chair Squat", "Pike Push-ups", "Glute Bridge", "Plank")
+    private val calisA = climb("Full body A", listOf(Quads, Chest, Lats, MidBack, Abs), "Chair Squat", "Incline Push-ups", "Dead Hang", "Bent-Knee Row", "Plank")
+    private val calisB = climb("Full body B", listOf(Glutes, Chest, MidBack, Lats, Calves), "Glute Bridge", "Incline Push-ups", "Bent-Knee Row", "Dead Hang", "Bodyweight Calf Raise")
+    private val calisC = climb("Full body C", listOf(Quads, Glutes, Chest, Lats, Abs), "Chair Squat", "Glute Bridge", "Incline Push-ups", "Dead Hang", "Plank")
+    private val calisUpper = climb("Upper", listOf(Chest, Lats, FrontDelts, MidBack, Triceps), "Push-ups", "Negative Pull-ups", "Pike Push-ups", "Inverted Row", "Negative Dips")
+    private val calisLower = climb("Lower", listOf(Quads, Glutes, Hamstrings, Calves, Abs), "Bodyweight Split Squat", "Single-Leg Glute Bridge", "Bodyweight Calf Raise", "Hollow Hold")
+    private val growUpper = climb("Upper", listOf(Chest, Lats, Shoulders, MidBack, Triceps), "Pull-ups", "Dips", "Feet-Elevated Row", "Diamond Push-ups", "Feet-Elevated Pike Push-ups", sets = 4)
+    private val growLower = climb("Lower", listOf(Quads, Hamstrings, Glutes, Calves, Abs), "Rear-Foot-Elevated Split Squat", "Sliding Leg Curl", "Walking Lunge", "Single-Leg Calf Raise", "Hanging Knee Raise", sets = 4)
+
     val all: List<Split> = listOf(
+        // ---------- no gym ----------
+        Split(
+            "home", "Home Workout", "No gym, three times a week",
+            listOf(homeA, null, homeB, null, homeC, null, null),
+            "Training at home, from your first push-up on.",
+            "Rows need a sturdy table or a low bar. Test that it holds you first. No table? Add a backpack row to the day instead.",
+            noGym = true,
+        ),
+        Split(
+            "calis_1", "Calisthenics 1", "Beginner, learn every move",
+            listOf(calisA, null, calisB, null, calisC, null, null),
+            "Anyone who can't do 5 pull-ups yet.",
+            "You need a pull-up bar. Move to level 2 when your list shows Push-ups and Negative Pull-ups.",
+            noGym = true, next = "calis_2",
+        ),
+        Split(
+            "calis_2", "Calisthenics 2", "Strength, own the basics",
+            listOf(calisUpper, calisLower, null, calisUpper, calisLower, null, null),
+            "People who can do 5 full push-ups.",
+            "You need a pull-up bar and something to dip on. Move to level 3 when your list shows Pull-ups and Dips.",
+            noGym = true, next = "calis_3",
+        ),
+        Split(
+            "calis_3", "Calisthenics 3", "Hypertrophy, more hard sets",
+            listOf(growUpper, growLower, null, growUpper, growLower, null, null),
+            "Building muscle once the basics are easy.",
+            "Four sets of everything, for more weekly sets. Stop 1 to 2 reps before failure. At the top of a ladder, add reps or a loaded backpack.",
+            noGym = true,
+        ),
+        // ---------- gym ----------
         Split(
             "full_body", "Full Body", "Everything, three times a week",
             listOf(fullA, null, fullB, null, fullC, null, null),

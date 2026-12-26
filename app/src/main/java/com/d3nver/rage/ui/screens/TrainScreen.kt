@@ -1,5 +1,6 @@
 package com.d3nver.rage.ui.screens
 
+import com.d3nver.rage.domain.SoldierLook
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,7 +90,7 @@ fun TrainScreen(
         item {
             Scene(Backdrop.Track, 232.dp) {
                 SceneTitle("TRAIN", split?.let { it.name + (it.numberOn(t.day)?.let { n -> ", day $n of ${it.daysPerWeek}" } ?: "") } ?: "No split picked yet")
-                SoldierPose(if (rest) 11 else 7, 222.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp))
+                SoldierPose(if (rest) 11 else SoldierLook.training(split), 222.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp))
             }
         }
         item {
@@ -176,7 +177,7 @@ private fun Step(number: Int, p: Training.Progress, last: LiftSet?, isNext: Bool
             Column(Modifier.weight(1f)) {
                 Text(name, style = RageType.CardTitle, color = RageColors.Bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${m.sets} sets of ${m.reps}${if (m.timed) " s" else ""}" + (last?.let { ". Last time ${it.short(m.timed)}" } ?: ""),
+                    "${m.sets} sets of ${m.reps}${if (m.timed) " s" else ""}" + (last?.let { ". Last time ${it.short(m.timed)}" } ?: m.unlocks?.let { ". Unlocks ${Exercises.title(it)}" } ?: ""),
                     style = RageType.BodyS, color = RageColors.Ash, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -69,6 +69,10 @@ enum class RageIcon(@param:RawRes val raw: Int) {
     Book(R.raw.icon_book),
     Moon(R.raw.icon_moon),
     Flask(R.raw.icon_flask),
+    SplitHome(R.raw.icon_split_home),
+    SplitCalis1(R.raw.icon_split_calis_1),
+    SplitCalis2(R.raw.icon_split_calis_2),
+    SplitCalis3(R.raw.icon_split_calis_3),
     SplitFullBody(R.raw.icon_split_full_body),
     SplitUpperLower(R.raw.icon_split_upper_lower),
     SplitPpl(R.raw.icon_split_ppl),
@@ -96,6 +100,10 @@ enum class RageIcon(@param:RawRes val raw: Int) {
         }
 
         fun forSplit(id: String): RageIcon = when (id) {
+            "home" -> SplitHome
+            "calis_1" -> SplitCalis1
+            "calis_2" -> SplitCalis2
+            "calis_3" -> SplitCalis3
             "full_body" -> SplitFullBody
             "upper_lower" -> SplitUpperLower
             "ppl" -> SplitPpl

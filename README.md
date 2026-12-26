@@ -4,14 +4,14 @@ A private, offline fitness tracker for Android, written in Kotlin with Jetpack C
 
 Your training log works like a game: a Helm Soldier trains with you, every set earns XP, and only real work marks the day.
 
-<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/log.png" width="150" alt="Log a set"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/saved.png" width="150" alt="Set saved"> <img src="docs/screenshots/progress.png" width="150" alt="Progress"> <img src="docs/screenshots/splits.png" width="150" alt="Splits"> <img src="docs/screenshots/muscles.png" width="150" alt="Muscles"></p>
+<p><img src="docs/screenshots/home.png" width="150" alt="Home"> <img src="docs/screenshots/train.png" width="150" alt="Train"> <img src="docs/screenshots/log.png" width="150" alt="Log a set"> <img src="docs/screenshots/food.png" width="150" alt="Food"> <img src="docs/screenshots/saved.png" width="150" alt="Set saved"> <img src="docs/screenshots/progress.png" width="150" alt="Progress"> <img src="docs/screenshots/splits.png" width="150" alt="Splits"> <img src="docs/screenshots/ladders.png" width="150" alt="Calisthenics steps"> <img src="docs/screenshots/muscles.png" width="150" alt="Muscles"></p>
 <sub>Screens show made-up sample data.</sub>
 
 - **Home**: your streak, your level, calories eaten against what you burn (TDEE), how hard today was, and one button for what comes next
 - **Train**: today's list from the split you follow, with sets and reps for every exercise. Swap the day or add your own
 - **Log a set**: start at the target, take off the reps you missed, save. Then a 90 second rest timer and the next set
 - **Progress**: a calendar colored from light yellow to deep red, how often you train each part, a chart per lift (estimated 1RM, Epley: `w × (1 + reps/30)`), the full history and your medals
-- **Tools**: Food (Mifflin-St Jeor × activity level ± goal), the Library (14 splits, 26 muscles, the intensity matrix and the studies) and Body
+- **Tools**: Food (Mifflin-St Jeor × activity level ± goal), the Library (18 splits, 4 of them without a gym, 26 muscles, the intensity matrix and the studies) and Body
 
 ## The rules of the log
 
@@ -23,6 +23,12 @@ Your training log works like a game: a Helm Soldier trains with you, every set e
 
 Sets, reps, the rest timer and the XP numbers are this app's own simple picks, not a study's.
 
+## Home workouts and calisthenics
+
+Bodyweight training has no plates to add, so `domain/Ladders.kt` moves you to a harder version instead. There are 10 ladders, for example wall push-ups up to one-arm push-ups. Reach the target in 3 sets on one day and the next step replaces it in your list. If your best set is under 3 reps, it goes one step back. Where you stand is worked out from the log.
+
+Calisthenics has three levels: beginner, strength and hypertrophy. Home Workout climbs the same ladders without a pull-up bar.
+
 ## How the coach works
 
 `domain/Load.kt` scores a day as effort × minutes. Effort comes from the session's intensity or from each set's RIR. The color compares that score with your middle training day of the last 4 weeks.
@@ -33,7 +39,7 @@ Sets, reps, the rest timer and the XP numbers are this app's own simple picks, n
 
 Every moving icon and muscle in the app is an original [Lottie](https://airbnb.io/lottie/) file in `app/src/main/res/raw`:
 
-- `icon_*`: 34 icons, 14 of them for training splits, that move once when you tap them
+- `icon_*`: 38 icons, 18 of them for training splits, that move once when you tap them
 - `muscle_*`: 26 muscles on a front or back body: 13 groups and 13 isolation targets
 
 They are drawn by small Python scripts with no dependencies, so you can add an icon in code:

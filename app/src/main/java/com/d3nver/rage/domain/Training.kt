@@ -8,10 +8,14 @@ import kotlin.math.roundToInt
 object Training {
 
     /** One exercise on the list with its target. The numbers are our own simple picks, not a study's. */
-    data class Move(val name: String, val sets: Int, val reps: Int) {
+    data class Move(
+        val name: String, val sets: Int, val reps: Int,
+        /** The harder version you earn by reaching the target in [Ladders.SETS_TO_CLEAR] sets. */
+        val unlocks: String? = null,
+    ) {
         val exercise: Exercises.Exercise? get() = Exercises.find(name)
         /** Held for time: "reps" are seconds, and reps left in the tank mean nothing. */
-        val timed: Boolean get() = Calc.liftKey(name) in heldForTime
+        val timed: Boolean get() = isTimed(name)
     }
 
     data class Progress(val move: Move, val done: List<LiftSet>) {
@@ -28,7 +32,8 @@ object Training {
         val finished: Boolean get() = log?.finishedAt != null
     }
 
-    private val heldForTime = setOf("plank", "side plank", "copenhagen plank", "farmer's carry")
+    private val heldForTime = setOf("plank", "side plank", "copenhagen plank", "farmer's carry", "dead hang", "hollow hold")
+    fun isTimed(name: String): Boolean = Calc.liftKey(name) in heldForTime
 
     /** A day without a set for this long is over, so forgetting to press Finish costs nothing. */
     const val IDLE_MINUTES = 90
@@ -57,7 +62,16 @@ object Training {
         }
     }
 
-    fun plan(day: Splits.Day?): List<Move> = day?.exercises.orEmpty().mapIndexed { i, name -> move(name, first = i == 0) }
+    fun plan(day: Splits.Day?): List<Move> = day?.exercises.orEmpty().mapIndexed { i, name ->
+        if (day?.ladders == true) Move(name, day.sets, Ladders.step(name)?.reps ?: 12, Ladders.next(name)?.name) else move(name, first = i == 0)
+    }
+
+    /** The harder version this set just earned, or null. [today] holds the sets of the day before this one. */
+    fun unlocked(move: Move, today: List<LiftSet>, reps: Int): String? {
+        if (move.unlocks == null || reps < move.reps) return null
+        val before = today.count { Calc.liftKey(it.lift) == Calc.liftKey(move.name) && it.reps >= move.reps }
+        return move.unlocks.takeIf { before + 1 == Ladders.SETS_TO_CLEAR }
+    }
 
     /** Puts today's sets next to the plan. Exercises you did that were not planned go to the end. */
     fun today(day: Long, planned: Splits.Day?, extras: List<String>, lifts: List<LiftSet>, log: DayLog?): Today {

@@ -360,15 +360,15 @@ private fun SetSavedScreen(vm: MainViewModel, step: Step.SetSaved) {
     val s = step.saved
     val name = Exercises.title(s.set.lift).lowercase()
     val next = t.next
-    val (title, line) = when (s.result) {
+    val (title, line) = if (s.unlocked != null) "STEP UP" to "${Exercises.title(s.unlocked)} unlocked for next time." else when (s.result) {
         Training.Result.FIRST -> "FIRST MARK" to "Your first $name. Next time you beat it."
         Training.Result.RECORD -> "NEW RECORD" to "Your best $name so far."
         Training.Result.STRONGER -> "STRONGER" to "You beat your last $name."
         Training.Result.FAILURE -> "ALL OUT" to "You found your limit. That is worth knowing."
         Training.Result.SAVED -> "SET SAVED" to "Work done. It shows on your day."
     }
-    val record = s.result == Training.Result.RECORD
-    val proud = record || s.result == Training.Result.STRONGER || s.result == Training.Result.FIRST
+    val record = s.result == Training.Result.RECORD && s.unlocked == null
+    val proud = record || s.unlocked != null || s.result == Training.Result.STRONGER || s.result == Training.Result.FIRST
 
     Box(Modifier.page(RageColors.Blood)) {
         Rays(Modifier.matchParentSize())

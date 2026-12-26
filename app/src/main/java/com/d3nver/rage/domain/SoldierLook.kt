@@ -78,12 +78,17 @@ object SoldierLook {
     fun training(lift: String): Int {
         val e = Exercises.find(lift) ?: return 7
         return when {
-            e.name == "Pull-ups" || e.name == "Chin-ups" -> 41
+            e.name == "Chin-ups" -> 41
             e.name.endsWith("Row") && !e.name.startsWith("Upright") -> 42
             e.name.endsWith("Curl") && e.primary == Muscle.Biceps -> 19
+            "Pull-ups" in e.name || e.name == "Dead Hang" || e.name.startsWith("Hanging") || e.name == "Toes-to-Bar" -> 41
+            e.bodyweight -> 3 // no barbell in his hands when there is none in yours
             else -> 7
         }
     }
+
+    /** On the Train page. */
+    fun training(split: Splits.Split?): Int = if (split?.noGym != true) 7 else if (split.id == "home") 3 else 41
 
     /** These drawings already come with wings of their own. */
     fun hasOwnWings(drawing: Int): Boolean = drawing in 43..48

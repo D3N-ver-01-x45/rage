@@ -23,6 +23,7 @@ import com.d3nver.rage.domain.BodyScores
 import com.d3nver.rage.domain.BodyType
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.domain.Coach
+import com.d3nver.rage.domain.Ladders
 import com.d3nver.rage.domain.MascotStateEngine
 import com.d3nver.rage.domain.Reaction
 import com.d3nver.rage.domain.ReactionLine
@@ -201,7 +202,7 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
     ) { (day, log), plan, lifts, extras, swapped ->
         val split = Splits.find(plan?.splitId)
         val planned = split?.days?.firstOrNull { it.name == log?.name } ?: swapped ?: split?.on(day)
-        Training.today(day, planned, extras, lifts, log)
+        Training.today(day, planned?.let { Ladders.climb(it, lifts, day) }, extras, lifts, log)
     }.flowOn(Dispatchers.Default).state(null)
 
     fun addExercise(name: String) { extras.value = (extras.value + name).distinctBy(Calc::liftKey) }
@@ -250,7 +251,7 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
     fun show(step: Step?) { _step.value = step }
 
     /** What to show after a set is saved. */
-    data class Saved(val set: LiftSet, val result: Training.Result, val xp: Int, val level: Xp.Level, val levelUp: Boolean)
+    data class Saved(val set: LiftSet, val result: Training.Result, val xp: Int, val level: Xp.Level, val levelUp: Boolean, val unlocked: String?)
 
     /** Saves a set of today's list. The first one opens the day. */
     fun saveSet(move: Training.Move, setIndex: Int, reps: Int, weightKg: Double, rir: Int?) = viewModelScope.launch {
@@ -267,7 +268,7 @@ class MainViewModel(private val db: RageDatabase) : ViewModel() {
         val old = Xp.byDay(sessions, before).values.sum()
         val new = Xp.byDay(sessions, before + set).values.sum()
         val level = Xp.level(new)
-        val saved = Saved(set, result, new - old, level, level.level > Xp.level(old).level)
+        val saved = Saved(set, result, new - old, level, level.level > Xp.level(old).level, Training.unlocked(move, before.filter { it.day == day }, reps))
         _step.value = Step.SetSaved(saved, System.currentTimeMillis() + REST_MILLIS)
     }
 

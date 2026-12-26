@@ -26,7 +26,7 @@ class TrainingTest {
         Splits.all.flatMap { it.days }.forEach { day ->
             val plan = Training.plan(day)
             assertEquals(day.exercises, plan.map { it.name })
-            plan.forEach { assertTrue(it.name, it.sets in 3..4 && it.reps in 8..30) }
+            plan.forEach { assertTrue(it.name, it.sets in 3..4 && it.reps in (if (day.ladders) 5..45 else 8..30)) }
         }
     }
 
