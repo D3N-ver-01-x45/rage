@@ -37,6 +37,7 @@ import com.d3nver.rage.data.LiftSet
 import com.d3nver.rage.domain.Calc
 import com.d3nver.rage.domain.Exercises
 import com.d3nver.rage.domain.MascotBrain.Mood
+import com.d3nver.rage.domain.ExerciseDrawings
 import com.d3nver.rage.ui.components.LogSheet
 import com.d3nver.rage.ui.components.RageChip
 import com.d3nver.rage.ui.components.RageTextField
@@ -73,7 +74,8 @@ fun LogSetDialog(
 
     LogSheet(
         title = "Log a set",
-        mood = Mood.LIFT,
+        mood = Mood.POINT,
+        drawing = ExerciseDrawings.of(name), // he does the exercise you picked
         line = when {
             valid && !bodyweight && w != null -> {
                 val set = LiftSet(day = 0, lift = name, weightKg = w, reps = r, rir = rir)

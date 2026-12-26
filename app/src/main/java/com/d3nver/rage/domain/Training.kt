@@ -32,7 +32,7 @@ object Training {
         val finished: Boolean get() = log?.finishedAt != null
     }
 
-    private val heldForTime = setOf("plank", "side plank", "copenhagen plank", "farmer's carry", "dead hang", "hollow hold")
+    private val heldForTime = setOf("plank", "side plank", "copenhagen plank", "farmer's carry", "dead hang", "hollow hold", "superman hold", "jump rope")
     fun isTimed(name: String): Boolean = Calc.liftKey(name) in heldForTime
 
     /** A day without a set for this long is over, so forgetting to press Finish costs nothing. */

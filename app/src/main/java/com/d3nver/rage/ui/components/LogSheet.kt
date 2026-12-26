@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.d3nver.rage.domain.MascotBrain.Mood
+import com.d3nver.rage.ui.soldier.SoldierPose
 import com.d3nver.rage.ui.lottie.Mascot
 import com.d3nver.rage.ui.theme.RageColors
 import com.d3nver.rage.ui.theme.RageType
@@ -60,12 +61,14 @@ fun LogSheet(
     color: Color = RageColors.Maroon,
     day: LocalDate? = null,
     onDay: (LocalDate) -> Unit = {},
+    /** Shown instead of the [mood], for a header that follows what you picked. */
+    drawing: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(RageColors.Void).imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                SheetScene(title, mood, line, color, onDismiss, day, onDay)
+                SheetScene(title, mood, line, color, onDismiss, day, onDay, drawing)
                 Column(
                     Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -89,6 +92,7 @@ private fun SheetScene(
     onDismiss: () -> Unit,
     day: LocalDate?,
     onDay: (LocalDate) -> Unit,
+    drawing: Int?,
 ) {
     val bg by animateColorAsState(color, tween(300), label = "sheetBg")
     Box(Modifier.fillMaxWidth().clipToBounds().background(bg)) {
@@ -103,7 +107,8 @@ private fun SheetScene(
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f))) {
             Box(Modifier.fillMaxWidth().statusBarsPadding().height(216.dp)) {
-                Mascot(mood, 218.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-2).dp, y = 6.dp))
+                val spot = Modifier.align(Alignment.BottomEnd).offset(x = (-2).dp, y = 6.dp)
+                if (drawing != null) SoldierPose(drawing, 218.dp, spot) else Mascot(mood, 218.dp, spot)
                 Column(Modifier.padding(start = 20.dp, top = 10.dp)) {
                     Text(title, style = RageType.SceneH, color = RageColors.Bone, maxLines = 1)
                     if (day != null) DayStepper(day, onDay, Modifier.offset(x = (-14).dp))

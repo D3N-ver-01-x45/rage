@@ -92,7 +92,7 @@ fun TrainScreen(
         item {
             Scene(Backdrop.Track, 232.dp, menu = true) {
                 SceneTitle("TRAIN", split?.let { it.name + (it.numberOn(t.day)?.let { n -> ", day $n of ${it.daysPerWeek}" } ?: "") } ?: "No training plan yet")
-                SoldierPose(if (rest) 11 else SoldierLook.training(split), 222.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp))
+                SoldierPose(if (rest) 11 else SoldierLook.training(split, t.name), 222.dp, Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp))
             }
         }
         item {

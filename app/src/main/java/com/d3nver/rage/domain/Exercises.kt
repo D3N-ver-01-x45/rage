@@ -127,6 +127,9 @@ object Exercises {
         ex("Hanging Knee Raise", Abs, Obliques, isolation = true, bodyweight = true),
         ex("Toes-to-Bar", Abs, Lats, Forearms, bodyweight = true),
         ex("Burpees", Quads, Chest, Abs, bodyweight = true),
+        ex("Jump Rope", Calves, Quads, Forearms, bodyweight = true),
+        ex("Superman Hold", LowerBack, Glutes, Traps, isolation = true, bodyweight = true),
+        ex("Neck Flexion", Neck, isolation = true),
     )
 
     /** Other names people type for the same lift. */
@@ -138,7 +141,7 @@ object Exercises {
         "pull up" to "Pull-ups", "pull-up" to "Pull-ups", "pullups" to "Pull-ups", "pull ups" to "Pull-ups",
         "chin up" to "Chin-ups", "chin-up" to "Chin-ups", "chin ups" to "Chin-ups",
         "push up" to "Push-ups", "push-up" to "Push-ups", "pushups" to "Push-ups", "push ups" to "Push-ups",
-        "dip" to "Dips", "chest dip" to "Dips", "burpee" to "Burpees",
+        "dip" to "Dips", "chest dip" to "Dips", "burpee" to "Burpees", "skipping rope" to "Jump Rope", "superman" to "Superman Hold",
         "bicep curl" to "Barbell Curl", "biceps curl" to "Barbell Curl", "curl" to "Barbell Curl",
         "tricep pushdown" to "Triceps Pushdown", "pulldown" to "Lat Pulldown",
         "calf raise" to "Standing Calf Raise", "lateral raises" to "Lateral Raise",

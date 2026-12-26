@@ -1,7 +1,5 @@
 package com.d3nver.rage.ui.screens
 
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -39,11 +37,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,11 +66,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.d3nver.rage.R
+import com.d3nver.rage.domain.Contributions
+import com.d3nver.rage.domain.ExerciseDrawings
 import com.d3nver.rage.domain.Exercises
 import com.d3nver.rage.domain.Intensity
-import com.d3nver.rage.domain.Contributions
 import com.d3nver.rage.domain.Load
-import com.d3nver.rage.domain.SoldierLook
 import com.d3nver.rage.domain.Streak
 import com.d3nver.rage.domain.Training
 import com.d3nver.rage.domain.Xp
@@ -96,6 +95,7 @@ import com.d3nver.rage.ui.theme.RageType
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The pages that cover the whole screen while you train: log a set, rest, finish, or take a bad day. */
 @Composable
@@ -182,11 +182,13 @@ private fun SetLogScreen(vm: MainViewModel, move: Training.Move) {
                         Stopwatch(t.log?.takeIf { t.running }?.startedAt)
                     }
                     SetPips(t.setsDone, maxOf(t.setsPlanned, t.setsDone + 1), Modifier.padding(top = 4.dp))
-                    Box(Modifier.fillMaxWidth().height(204.dp)) {
-                        // he has the right half to himself, the words have the left
-                        SoldierPose(SoldierLook.training(move.name), 200.dp, Modifier.align(Alignment.BottomEnd).offset(x = 8.dp))
-                        Column(Modifier.width(184.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(Exercises.title(move.name), style = RageType.SceneH.copy(lineHeight = 32.sp), color = RageColors.Bone, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        Exercises.title(move.name), style = RageType.SceneH, color = RageColors.Bone,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+                    )
+                    // the words keep to the left, the rest of the row is for him and his weights
+                    Row(Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(if (index < move.sets) "Set ${index + 1} of ${move.sets}" else "Extra set", style = RageType.CardTitle, color = RageColors.Bone)
                             if (last != null) {
                                 Column(Modifier.padding(top = 6.dp).background(RageColors.Bone, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 7.dp)) {
@@ -198,6 +200,7 @@ private fun SetLogScreen(vm: MainViewModel, move: Training.Move) {
                                 }
                             }
                         }
+                        SoldierPose(ExerciseDrawings.of(move.name) ?: 3, 192.dp, Modifier.offset(x = 6.dp))
                     }
                 }
             }

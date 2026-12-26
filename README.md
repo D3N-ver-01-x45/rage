@@ -62,7 +62,7 @@ python3 tools/lottie/build.py
 
 ## The Helm Soldier
 
-The soldier is cut out of hand-made 2D character sheets, 40 drawings so far. Each one is a file in `app/src/main/assets/soldiers`: its parts (helmet, arms, body, cape, wings) as small pictures, plus how every part bends over the loop. `ui/soldier/SoldierRig.kt` plays them live with plain Compose and Canvas, no game engine.
+The soldier is cut out of hand-made 2D character sheets, 40 drawings of himself and 112 of exercises. Each one is a file in `app/src/main/assets/soldiers`: its parts (helmet, arms, body, cape, wings) as small pictures, plus how every part bends over the loop. `ui/soldier/SoldierRig.kt` plays them live with plain Compose and Canvas, no game engine.
 
 - `domain/MascotStateEngine.kt` turns your logs into scores for upper body, legs, belly and energy
 - `domain/SoldierLook.kt` picks the drawing that fits those scores best, and the view bends it to match the rest
@@ -71,6 +71,8 @@ The soldier is cut out of hand-made 2D character sheets, 40 drawings so far. Eac
 **Try it by hand:** in Android Studio open `HelmSoldierPlaygroundScreen.kt` and use the previews, or run `PlaygroundActivity` (debug builds only). It has sliders for the body, a wings switch and a button for every reaction.
 
 **Use your own PNG parts:** name them `soldier_head.png`, `soldier_body.png`, `soldier_belly.png`, `soldier_cape.png`, `soldier_arm_left.png`, `soldier_arm_right.png`, `soldier_leg_left.png`, `soldier_leg_right.png`, `soldier_wing_left.png` and `soldier_wing_right.png`, and put them in `app/src/main/res/drawable-nodpi/`. Turn on "PNG slots" in the playground to see them. A slot without a file shows a plain shape. Frames and joints are in `ui/soldier/SoldierParts.kt`.
+
+**While you log a set** he does that exercise. There are 112 hand-made exercise drawings, one for every exercise in the library plus an outdoor run and sprints for run days. Each is cut into parts and moves the way the exercise does (`ExerciseDrawings`, files 101.rig to 212.rig). An exercise you made up yourself shows him standing.
 
 **Where he stands:** always on the ground, never over text, and not on Tools or Progress, where the numbers need the room. On Home he shows your own body, or what kind of day it is.
 
