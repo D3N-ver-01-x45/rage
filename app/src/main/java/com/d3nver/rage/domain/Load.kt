@@ -25,11 +25,11 @@ object Load {
     const val DAYS_TO_LEARN = 8
     private const val WINDOW = 28
 
-    /** The colors of a day, light yellow to deep red. */
+    /** The colors of a day, light yellow to deep red. The coach reads them from effort, the calendar from [Contributions]. */
     enum class Level(val level: Int, val label: String, val from: Double) {
         LIGHT(1, "Light", 0.0),
         STEADY(2, "Steady", 0.5),
-        USUAL(3, "Your usual", 0.85),
+        USUAL(3, "Full day", 0.85),
         HARD(4, "Hard", 1.2),
         ALL_OUT(5, "All out", 1.6),
     }
@@ -81,10 +81,6 @@ object Load {
             DayLoad(d, r.minutes, r.sets, r.load, usualOf(before), learning = before.size < DAYS_TO_LEARN)
         }
     }
-
-    /** Your usual day as of [today], for the matrix and for a day that isn't logged yet. */
-    fun usual(days: Map<Long, DayLoad>, today: Long): Int =
-        usualOf((today - WINDOW until today).mapNotNull { days[it]?.load })
 
     // the floor keeps a few push-ups from turning red after a very quiet month
     private fun usualOf(before: List<Int>): Int =

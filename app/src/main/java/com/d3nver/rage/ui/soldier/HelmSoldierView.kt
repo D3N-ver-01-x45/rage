@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.d3nver.rage.domain.BodyScores
 import com.d3nver.rage.domain.Reaction
 import com.d3nver.rage.domain.SoldierLook
@@ -150,6 +152,36 @@ private fun DrawnSoldier(target: BodyScores, now: BodyScores, reaction: Reaction
             // the old drawing stays solid until the new one has mostly covered it, so the dark never shines through
             leaving?.let { play(it, (2 - 2 * mix.value).coerceIn(0f, 1f)) }
             play(current, (2 * mix.value).coerceIn(0f, 1f))
+            c.restore()
+        }
+    }
+}
+
+/**
+ * One drawing playing its loop: lifting, sleeping, cheering. All drawings stand on the same line, so
+ * put the bottom of this box on the ground of the page and his feet are on it. [height] includes his crest.
+ */
+@Composable
+fun SoldierPose(drawing: Int, height: Dp, modifier: Modifier = Modifier) {
+    val assets = LocalContext.current.assets
+    val inEditor = LocalInspectionMode.current
+    var clock by remember { mutableLongStateOf(0L) }
+    var shown by remember { mutableStateOf(readyNow(inEditor, drawing) { SoldierRig.load(assets, drawing) }) }
+    val moving = motionOn()
+    LaunchedEffect(moving) { if (moving) while (true) withFrameMillis { clock = it } }
+    // the old drawing stays until the new one is read, so he never blinks out
+    LaunchedEffect(drawing) {
+        if (shown?.drawing == drawing) return@LaunchedEffect
+        val rig = withContext(Dispatchers.IO) { runCatching { SoldierRig.load(assets, drawing) }.getOrNull() } ?: return@LaunchedEffect
+        shown = Act(drawing, rig, clock)
+    }
+    Canvas(modifier.height(height).aspectRatio(SoldierRig.STAGE_W / SoldierRig.STAGE_H).semantics { contentDescription = "Helm Soldier" }) {
+        val act = shown ?: return@Canvas
+        drawIntoCanvas { canvas ->
+            val c = canvas.nativeCanvas
+            c.save()
+            c.scale(size.width / SoldierRig.STAGE_W, size.height / SoldierRig.STAGE_H)
+            act.rig.draw(c, (clock - act.since).coerceAtLeast(0).toFloat(), SoldierRig.Shape(), null, 0f)
             c.restore()
         }
     }

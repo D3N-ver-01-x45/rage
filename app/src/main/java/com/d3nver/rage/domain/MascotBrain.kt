@@ -32,13 +32,4 @@ object MascotBrain {
     )
 
     fun tapLine(taps: Int): String = this.taps[taps.mod(this.taps.size)]
-
-    /** The pose shown while you log this type of workout. */
-    fun forWorkout(type: String): Mood = when (type) {
-        "Strength" -> Mood.LIFT
-        "Run", "Ride" -> Mood.RUN
-        "Swim", "HIIT" -> Mood.FLEX
-        "Mobility" -> Mood.POINT
-        else -> Mood.IDLE
-    }
 }

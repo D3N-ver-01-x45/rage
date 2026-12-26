@@ -28,11 +28,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +39,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,11 +60,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -79,7 +74,6 @@ import com.d3nver.rage.ui.theme.RageType
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.random.Random
 
 val ShortDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
 val LongDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
@@ -318,8 +312,8 @@ fun EmptyNote(text: String) {
 enum class Tab(val label: String, val icon: RageIcon) {
     Home("Home", RageIcon.Home),
     Train("Train", RageIcon.Train),
-    Prs("Lifts", RageIcon.Lifts),
-    Food("Food", RageIcon.Food),
+    Progress("Progress", RageIcon.Progress),
+    Tools("Tools", RageIcon.Tools),
 }
 
 /** Height of the bottom bar, without the phone's own navigation area under it. */

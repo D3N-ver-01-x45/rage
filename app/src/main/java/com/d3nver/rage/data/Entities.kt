@@ -28,6 +28,8 @@ data class Workout(
  * weight (0 for plain bodyweight), and progress is measured in reps.
  * rir = reps in reserve, the reps you could still have done: 0 is failure, 5 means
  * "5 or more", null means not logged.
+ * target = the reps you were aiming for, null when there was no target.
+ * loggedAt = the moment it was saved (milliseconds), null for sets added to an older day.
  */
 @Entity(tableName = "lift_sets", indices = [Index("lift"), Index("day")])
 data class LiftSet(
@@ -38,6 +40,28 @@ data class LiftSet(
     val reps: Int,
     @ColumnInfo(defaultValue = "0") val bodyweight: Boolean = false,
     val rir: Int? = null,
+    val target: Int? = null,
+    val loggedAt: Long? = null,
+)
+
+/**
+ * One training day, opened by its first set. finishedAt is null while it is still going.
+ * workoutId is the session that Finish writes, so finishing twice updates it instead of adding another.
+ */
+@Entity(tableName = "day_log")
+data class DayLog(
+    @PrimaryKey val day: Long,
+    val name: String,
+    val startedAt: Long,
+    val finishedAt: Long? = null,
+    val workoutId: Long? = null,
+)
+
+/** A rest day that keeps the streak alive. kind = Streak.Rest name. */
+@Entity(tableName = "rest_days")
+data class RestDay(
+    @PrimaryKey val day: Long,
+    val kind: String,
 )
 
 /** Single-row table (id is always 1): the training split you follow. No row means none. */
@@ -45,6 +69,8 @@ data class LiftSet(
 data class SplitPlan(
     @PrimaryKey val id: Int = 1,
     val splitId: String,      // Splits.Split.id
+    /** First day you followed it. Its rest days before that never counted, so they stay as they were. */
+    @ColumnInfo(defaultValue = "0") val since: Long = 0,
 )
 
 /** Not a table: protein logged on one day. complete = every entry that day had a protein number. */

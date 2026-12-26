@@ -7,8 +7,6 @@ import androidx.annotation.RawRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,42 +25,27 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieProperty
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieAnimatable
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import com.d3nver.rage.R
 import com.d3nver.rage.domain.MascotBrain.Mood
-import com.d3nver.rage.domain.Muscle
+import com.d3nver.rage.domain.SoldierLook
+import com.d3nver.rage.ui.soldier.SoldierPose
 
 /*
  * The Rage Lottie library: every animation the app can play, by name.
  * The files live in res/raw and are drawn by tools/lottie/build.py.
  */
 
-@RawRes
-fun Mood.raw(): Int = when (this) {
-    Mood.IDLE -> R.raw.mascot_idle
-    Mood.FLEX -> R.raw.mascot_flex
-    Mood.PR -> R.raw.mascot_pr
-    Mood.LIFT -> R.raw.mascot_lift
-    Mood.RUN -> R.raw.mascot_run
-    Mood.EAT -> R.raw.mascot_eat
-    Mood.REST -> R.raw.mascot_rest
-    Mood.LOW -> R.raw.mascot_low
-    Mood.POINT -> R.raw.mascot_point
-    Mood.MEDAL -> R.raw.mascot_medal
-    Mood.GUARD -> R.raw.mascot_guard
-}
-
 enum class RageIcon(@param:RawRes val raw: Int) {
     Home(R.raw.icon_home),
+    Progress(R.raw.icon_progress),
+    Tools(R.raw.icon_tools),
     Train(R.raw.icon_train),
     Lifts(R.raw.icon_lifts),
     Food(R.raw.icon_food),
@@ -80,6 +63,10 @@ enum class RageIcon(@param:RawRes val raw: Int) {
     Book(R.raw.icon_book),
     Moon(R.raw.icon_moon),
     Flask(R.raw.icon_flask),
+    SplitHome(R.raw.icon_split_home),
+    SplitCalis1(R.raw.icon_split_calis_1),
+    SplitCalis2(R.raw.icon_split_calis_2),
+    SplitCalis3(R.raw.icon_split_calis_3),
     SplitFullBody(R.raw.icon_split_full_body),
     SplitUpperLower(R.raw.icon_split_upper_lower),
     SplitPpl(R.raw.icon_split_ppl),
@@ -107,6 +94,10 @@ enum class RageIcon(@param:RawRes val raw: Int) {
         }
 
         fun forSplit(id: String): RageIcon = when (id) {
+            "home" -> SplitHome
+            "calis_1" -> SplitCalis1
+            "calis_2" -> SplitCalis2
+            "calis_3" -> SplitCalis3
             "full_body" -> SplitFullBody
             "upper_lower" -> SplitUpperLower
             "ppl" -> SplitPpl
@@ -126,36 +117,6 @@ enum class RageIcon(@param:RawRes val raw: Int) {
     }
 }
 
-@RawRes
-fun Muscle.raw(): Int = when (this) {
-    Muscle.Chest -> R.raw.muscle_chest
-    Muscle.Shoulders -> R.raw.muscle_shoulders
-    Muscle.Biceps -> R.raw.muscle_biceps
-    Muscle.Triceps -> R.raw.muscle_triceps
-    Muscle.Forearms -> R.raw.muscle_forearms
-    Muscle.Abs -> R.raw.muscle_abs
-    Muscle.Traps -> R.raw.muscle_traps
-    Muscle.Lats -> R.raw.muscle_lats
-    Muscle.LowerBack -> R.raw.muscle_lower_back
-    Muscle.Glutes -> R.raw.muscle_glutes
-    Muscle.Quads -> R.raw.muscle_quads
-    Muscle.Hamstrings -> R.raw.muscle_hamstrings
-    Muscle.Calves -> R.raw.muscle_calves
-    Muscle.UpperChest -> R.raw.muscle_upper_chest
-    Muscle.LowerChest -> R.raw.muscle_lower_chest
-    Muscle.FrontDelts -> R.raw.muscle_front_delts
-    Muscle.SideDelts -> R.raw.muscle_side_delts
-    Muscle.RearDelts -> R.raw.muscle_rear_delts
-    Muscle.TricepsLong -> R.raw.muscle_triceps_long
-    Muscle.Obliques -> R.raw.muscle_obliques
-    Muscle.MidBack -> R.raw.muscle_mid_back
-    Muscle.Adductors -> R.raw.muscle_adductors
-    Muscle.SideGlutes -> R.raw.muscle_side_glutes
-    Muscle.Shins -> R.raw.muscle_shins
-    Muscle.Soleus -> R.raw.muscle_soleus
-    Muscle.Neck -> R.raw.muscle_neck
-}
-
 /** False when "Remove animations" is on in the phone's settings: everything then holds still. */
 @Composable
 fun motionOn(): Boolean {
@@ -163,21 +124,7 @@ fun motionOn(): Boolean {
     return remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }
 
-/** Loops a file. Keeps showing the old one until the next has loaded, so it never blinks. */
-@Composable
-private fun LoopingLottie(@RawRes raw: Int, modifier: Modifier) {
-    val loaded by rememberLottieComposition(LottieCompositionSpec.RawRes(raw))
-    var shown by remember { mutableStateOf<LottieComposition?>(null) }
-    LaunchedEffect(loaded) { if (loaded != null) shown = loaded }
-    val progress by animateLottieCompositionAsState(
-        shown,
-        isPlaying = motionOn(),
-        iterations = LottieConstants.IterateForever,
-    )
-    LottieAnimation(shown, { progress }, modifier)
-}
-
-/** The Helm Soldier. Gives a small hop each time [mood] changes. */
+/** The Helm Soldier in one of his moods, played from the character sheets. Gives a small hop each time [mood] changes. */
 @Composable
 fun Mascot(mood: Mood, height: Dp, modifier: Modifier = Modifier) {
     val hop = remember { Animatable(1f) }
@@ -188,24 +135,13 @@ fun Mascot(mood: Mood, height: Dp, modifier: Modifier = Modifier) {
         hop.snapTo(0.9f)
         hop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
     }
-    LoopingLottie(
-        mood.raw(),
+    SoldierPose(
+        SoldierLook.drawing(mood), height,
         modifier
-            .height(height)
-            .aspectRatio(400f / 500f)
             .graphicsLayer {
                 scaleY = hop.value
                 transformOrigin = TransformOrigin(0.5f, 0.95f) // squashes toward its feet
             },
-    )
-}
-
-/** Front or back body with one muscle pulsing red. */
-@Composable
-fun MuscleMap(muscle: Muscle, height: Dp, modifier: Modifier = Modifier) {
-    LoopingLottie(
-        muscle.raw(),
-        modifier.height(height).aspectRatio(160f / 288f).semantics { contentDescription = muscle.label },
     )
 }
 

@@ -1,6 +1,7 @@
 package com.d3nver.rage.domain
 
 import com.d3nver.rage.domain.SoldierLook.Body
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +32,30 @@ class SoldierLookTest {
         assertEquals(a, SoldierLook.body(between(0.52f), a))
         assertEquals(b, SoldierLook.body(between(0.52f), b))
         assertEquals(b, SoldierLook.body(between(1f), a))
+    }
+
+    @Test
+    fun `every exercise has its own drawing`() {
+        val drawings = Exercises.all.associate { it.name to ExerciseDrawings.of(it.name) }
+        assertEquals(emptyList<String>(), drawings.filterValues { it == null }.keys.toList())
+        assertEquals(drawings.size, drawings.values.toSet().size)
+        assertEquals(107, ExerciseDrawings.of("Cable Fly"))
+        assertEquals(136, ExerciseDrawings.of("overhead press"))
+        assertEquals(null, ExerciseDrawings.of("my own lift"))
+    }
+
+    @Test
+    fun `every drawing has its file`() {
+        val folder = File("src/main/assets/soldiers")
+        assertEquals(112, ExerciseDrawings.names.size)
+        for (name in ExerciseDrawings.names) assertTrue(name, File(folder, "${ExerciseDrawings.of(name)}.rig").isFile)
+    }
+
+    @Test
+    fun `a run day shows him running`() {
+        assertEquals(209, SoldierLook.training(null, "Easy run"))
+        assertEquals(210, SoldierLook.training(null, "Intervals"))
+        assertEquals(7, SoldierLook.training(null, "Push"))
     }
 
     @Test
